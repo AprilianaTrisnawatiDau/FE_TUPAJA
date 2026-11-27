@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getOrders } from "@/services/customerService";
+import { getCustomerMenu, getOrders } from "@/services/customerService";
+import { gambarCadangan } from "@/lib/gambarCadangan";
 import { useIsClient } from "../../../hooks/useIsClient";
 import styles from "./tracking.module.css";
 
@@ -69,6 +70,20 @@ export default function TrackingPage() {
   const [pesanan, setPesanan] = useState([]);
   const [error, setError] = useState("");
   const [sesiSelesai, setSesiSelesai] = useState(false);
+  const [fotoMenu, setFotoMenu] = useState({}); // menuId -> coverImage
+
+  // ambil foto asli tiap menu (sekali saja)
+  useEffect(() => {
+    getCustomerMenu()
+      .then((data) => {
+        const peta = {};
+        (data?.menu || []).forEach((m) => {
+          if (m.coverImage) peta[m.id] = m.coverImage;
+        });
+        setFotoMenu(peta);
+      })
+      .catch(() => {});
+  }, []);
   const [waktuSelesai, setWaktuSelesai] = useState({});
   const [sekarang, setSekarang] = useState(() => Date.now());
 
@@ -187,7 +202,7 @@ export default function TrackingPage() {
                             key={`${order.id}-${item.title}-${index}`}
                           >
                             <img
-                              src="/images/Nasi Goreng.jpeg"
+                              src={fotoMenu[item.menuId] || gambarCadangan(item.title)}
                               alt={item.title}
                             />
 

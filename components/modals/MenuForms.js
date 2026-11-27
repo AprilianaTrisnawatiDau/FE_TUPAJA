@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import { Input, Label, inputCls } from "@/components/ui/Field";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Modal } from "@/components/ui/Modal";
-import { useStore } from "@/lib/store";
+import { createCategoryForm, createMenuForm, updateCategoryForm, updateMenuForm } from "@/services/adminService";
 /* ===== Tambah / Edit Kategori ===== */
 export function KategoriFormModal({ open, data, onClose, onSaved }) {
   return (
@@ -20,18 +20,26 @@ export function KategoriFormModal({ open, data, onClose, onSaved }) {
 }
 /* isi form dipasang ulang setiap modal dibuka -> state awal selalu segar */
 function KategoriForm({ data, onSaved }) {
-  const { tambahKategori, ubahKategori } = useStore();
-  const [nama, setNama] = useState(data?.nama ?? "");
-  const [gambar, setGambar] = useState(data?.gambar);
+  const [nama, setNama] = useState(data?.name ?? "");
+  const [gambar, setGambar] = useState(data?.coverImage); // string (URL lama) atau File baru
   const [error, setError] = useState("");
-  function simpan() {
+  const [menyimpan, setMenyimpan] = useState(false);
+  async function simpan() {
+    setError("");
     if (!nama.trim()) return setError("Nama kategori wajib diisi.");
-    if (data) {
-      ubahKategori(data.id, { nama: nama.trim(), gambar });
-      onSaved("Kategori Berhasil Diperbarui!");
-    } else {
-      tambahKategori({ nama: nama.trim(), gambar });
-      onSaved("Kategori Berhasil Tersimpan!");
+    const fd = new FormData();
+    fd.append("name", nama.trim());
+    if (gambar instanceof File) fd.append("coverImage", gambar);
+    setMenyimpan(true);
+    try {
+      const hasil = data ? await updateCategoryForm(data.id, fd) : await createCategoryForm(fd);
+      if (hasil && hasil.status === false) throw new Error(hasil.message || "Gagal menyimpan kategori");
+      onSaved(data ? "Kategori Berhasil Diperbarui!" : "Kategori Berhasil Tersimpan!");
+    } catch (e) {
+      console.error(e);
+      setError(typeof e.message === "string" ? e.message : "Gagal menyimpan kategori.");
+    } finally {
+      setMenyimpan(false);
     }
   }
   return (
@@ -45,7 +53,7 @@ function KategoriForm({ data, onSaved }) {
         placeholder="Contoh: Bakso"
       />
       {error && <p className="mt-1 text-[10px] text-merah">{error}</p>}
-      <Button className="mt-4 w-full py-1.5 text-[11px]" onClick={simpan}>
+      <Button className="mt-4 w-full py-1.5 text-[11px]" onClick={simpan} disabled={menyimpan}>
         {data ? "Perbarui Kategori" : "Simpan Kategori"}
       </Button>
     </>
@@ -60,21 +68,44 @@ export function MenuFormModal({ open, data, defaultKategori, onClose, onSaved })
   );
 }
 function MenuForm({ data, defaultKategori, onSaved }) {
-  const { kategori, tambahMenu, ubahMenu } = useStore();
-  const [nama, setNama] = useState(data?.nama ?? "");
-  const [kategoriId, setKategoriId] = useState(data?.kategoriId ?? defaultKategori ?? kategori[0]?.id ?? "");
-  const [harga, setHarga] = useState(data ? `Rp ${data.harga.toLocaleString("id-ID")}` : "");
-  const [gambar, setGambar] = useState(data?.gambar);
+  const [kategori, setKategori] = useState([]); // daftar kategori dari backend
+  const [nama, setNama] = useState(data?.title ?? "");
+  const [kategoriId, setKategoriId] = useState(data?.categoryId ?? defaultKategori ?? "");
+  const [harga, setHarga] = useState(data ? `Rp ${Number(data.price).toLocaleString("id-ID")}` : "");
+  const [gambar, setGambar] = useState(data?.coverImage); // string (URL lama) atau File baru
   const [error, setError] = useState("");
-  function simpan() {
+  const [menyimpan, setMenyimpan] = useState(false);
+
+  // Muat kategori dari backend untuk dropdown
+  useEffect(() => {
+    async function muat() {
+      try {
+        setKategori(await getCategoriesAdmin());
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    muat();
+  }, []);
+  async function simpan() {
+    setError("");
     const angka = Number(harga.replace(/\D/g, ""));
     if (!nama.trim() || !kategoriId || !angka) return setError("Nama, kategori, dan harga wajib diisi.");
-    if (data) {
-      ubahMenu(data.id, { nama: nama.trim(), kategoriId, harga: angka, gambar });
-      onSaved("Menu Berhasil Diperbarui!");
-    } else {
-      tambahMenu({ nama: nama.trim(), kategoriId, harga: angka, gambar });
-      onSaved("Menu Berhasil Tersimpan!");
+    const fd = new FormData();
+    fd.append("categoryId", String(kategoriId));
+    fd.append("title", nama.trim());
+    fd.append("price", String(angka));
+    if (gambar instanceof File) fd.append("coverImage", gambar);
+    setMenyimpan(true);
+    try {
+      const hasil = data ? await updateMenuForm(data.id, fd) : await createMenuForm(fd);
+      if (hasil && hasil.status === false) throw new Error(hasil.message || "Gagal menyimpan menu");
+      onSaved(data ? "Menu Berhasil Diperbarui!" : "Menu Berhasil Tersimpan!");
+    } catch (e) {
+      console.error(e);
+      setError(typeof e.message === "string" ? e.message : "Gagal menyimpan menu.");
+    } finally {
+      setMenyimpan(false);
     }
   }
   return (
@@ -92,7 +123,7 @@ function MenuForm({ data, defaultKategori, onSaved }) {
           <select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)} className={inputCls}>
             {kategori.map((k) => (
               <option key={k.id} value={k.id}>
-                {k.nama}
+                {k.name}
               </option>
             ))}
           </select>
@@ -109,7 +140,7 @@ function MenuForm({ data, defaultKategori, onSaved }) {
         />
       </div>
       {error && <p className="mt-1 text-[10px] text-merah">{error}</p>}
-      <Button className="mt-4 w-full py-1.5 text-[11px]" onClick={simpan}>
+      <Button className="mt-4 w-full py-1.5 text-[11px]" onClick={simpan} disabled={menyimpan}>
         {data ? "Perbarui Menu" : "Simpan Menu"}
       </Button>
     </>

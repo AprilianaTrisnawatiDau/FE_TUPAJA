@@ -1,0 +1,159 @@
+import { apiFetch, setToken } from "./api";
+
+/* ===== AUTH ADMIN ===== */
+export async function loginAdmin(username, password) {
+  const result = await apiFetch("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+  if (!result.status) throw new Error(result.message || "Login gagal");
+  setToken(result.data.token);
+  return result.data.token;
+}
+
+export function logoutAdmin() {
+  setToken(null);
+}
+
+export async function getMe() {
+  const result = await apiFetch("/auth/me");
+  return result.data;
+}
+
+/* ===== PROFILE ADMIN ===== */
+export async function getProfile() {
+  const result = await apiFetch("/admin/profile");
+  return result.data;
+}
+
+export async function updateProfile(username) {
+  const result = await apiFetch("/admin/profile", {
+    method: "PATCH",
+    body: JSON.stringify({ username }),
+  });
+  return result.data;
+}
+
+export async function changePassword({ oldPassword, newPassword, confirmPassword }) {
+  const result = await apiFetch("/admin/profile/password", {
+    method: "PATCH",
+    body: JSON.stringify({ oldPassword, newPassword, confirmPassword }),
+  });
+  return result;
+}
+
+/* ===== DASHBOARD ===== */
+export async function getDashboard(period = "month") {
+  const result = await apiFetch(`/admin/dashboard?period=${period}`);
+  return result.data;
+}
+
+/* ===== STATUS WARUNG (ADMIN) ===== */
+export async function getStoreStatusAdmin() {
+  const result = await apiFetch("/admin/status");
+  return result.data.isOpen;
+}
+
+export async function updateStoreStatusAdmin(isOpen) {
+  const result = await apiFetch("/admin/status", {
+    method: "PATCH",
+    body: JSON.stringify({ isOpen }),
+  });
+  return result.data.isOpen;
+}
+
+/* ===== KATEGORI (ADMIN) ===== */
+// BE mengirim data terbaru dulu; diurutkan dari yang paling lama supaya urutannya tetap
+const urutLama = (arr, kunci = "id") =>
+  Array.isArray(arr) ? [...arr].sort((a, b) => Number(a[kunci]) - Number(b[kunci])) : arr;
+
+export async function getCategoriesAdmin() {
+  const result = await apiFetch("/admin/category");
+  return urutLama(result.data);
+}
+
+export function createCategoryForm(formData) {
+  return apiFetch("/admin/category", { method: "POST", body: formData });
+}
+
+export function updateCategoryForm(id, formData) {
+  return apiFetch(`/admin/category/${id}`, { method: "PATCH", body: formData });
+}
+
+export async function deleteCategory(id) {
+  const result = await apiFetch(`/admin/category/${id}`, { method: "DELETE" });
+  return result;
+}
+
+/* ===== MENU (ADMIN) ===== */
+export async function getMenusAdmin() {
+  const result = await apiFetch("/admin/menu");
+  return urutLama(result.data.menu);
+}
+
+export function createMenuForm(formData) {
+  return apiFetch("/admin/menu", { method: "POST", body: formData });
+}
+
+export function updateMenuForm(id, formData) {
+  return apiFetch(`/admin/menu/${id}`, { method: "PATCH", body: formData });
+}
+
+export async function activateMenu(id) {
+  const result = await apiFetch(`/admin/menu/${id}/activate`, { method: "PATCH" });
+  return result.data;
+}
+
+export async function deleteMenu(id) {
+  const result = await apiFetch(`/admin/menu/${id}`, { method: "DELETE" });
+  return result;
+}
+
+/* ===== STOK (ADMIN) ===== */
+export async function getStocksAdmin() {
+  const result = await apiFetch("/admin/stock");
+  return urutLama(result.data, "menuId");
+}
+
+export async function updateStockAdmin(menuId, jumlahStok) {
+  const result = await apiFetch(`/admin/stock/${menuId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ jumlahStok: Number(jumlahStok) }),
+  });
+  return result.data;
+}
+
+/* ===== PESANAN (ADMIN) ===== */
+export async function getOrdersAdmin() {
+  const result = await apiFetch("/admin/orders");
+  return result.data;
+}
+
+export async function updateOrderStatusAdmin(id, status) {
+  const result = await apiFetch(`/admin/orders/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }), // "Proses" | "Selesai"
+  });
+  return result.data;
+}
+
+export async function cancelOrderAdmin(id) {
+  const result = await apiFetch(`/admin/orders/${id}/cancel`, { method: "PATCH" });
+  return result.data;
+}
+
+export async function confirmCashPayment(orderId) {
+  const result = await apiFetch(`/admin/payments/${orderId}/cash`, { method: "PATCH" });
+  return result.data;
+}
+
+/* ===== REFUND TUNAI (ADMIN) ===== */
+export async function getCashRefunds() {
+  const result = await apiFetch("/admin/refunds");
+  return result.data;
+}
+
+export async function confirmCashRefund(id) {
+  const result = await apiFetch(`/admin/refunds/${id}/confirm`, { method: "PATCH" });
+  return result;
+}

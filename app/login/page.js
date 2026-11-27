@@ -1,7 +1,9 @@
 "use client";
-import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { loginAdmin } from "@/services/adminService";
+import { mintaIzinNotifikasi } from "@/lib/notifikasi";
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Field";
 import Logo from "@/components/ui/Logo";
@@ -15,21 +17,24 @@ export default function LoginPage() {
   const [gagal, setGagal] = useState(false);
   const [memuat, setMemuat] = useState(false);
   const [goyang, setGoyang] = useState(0); // dipakai untuk memutar ulang animasi "shake"
-  function login(e) {
-    e.preventDefault();
-    if (memuat) return;
-    setMemuat(true);
-    // jeda singkat supaya animasi loading terlihat (nanti diganti panggilan API)
-    setTimeout(() => {
-      if (username.trim().toLowerCase() === admin.username && password === admin.password) {
-        router.push("/admin");
-      } else {
-        setMemuat(false);
-        setGoyang((g) => g + 1);
-        setGagal(true);
-      }
-    }, 600);
+
+  async function login(e) {
+  e.preventDefault();
+  if (memuat) return;
+  setMemuat(true);
+  // minta izin notifikasi saat tombol Login diklik (browser mewajibkan dari klik pengguna)
+  mintaIzinNotifikasi();
+
+  try {
+    await loginAdmin(username, password);
+    router.push("/admin");
+  } catch (err) {
+    setGoyang((g) => g + 1);
+    setGagal(true);
+  } finally {
+    setMemuat(false);
   }
+}
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-cream px-6 pb-[8vh]">
       <div className="anim-fade-up">

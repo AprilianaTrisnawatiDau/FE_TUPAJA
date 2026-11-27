@@ -1,14 +1,19 @@
 "use client";
 import { ImageIcon } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import FoodImage from "./FoodImage";
-/* Kotak gambar + "Upload Gambar / Pilih File" (dipakai di modal tambah/edit) */
+/* Kotak gambar + "Upload Gambar / Pilih File" (dipakai di modal tambah/edit).
+   value bisa string URL lama atau File baru (untuk FormData backend). */
 export default function ImageUpload({ value, onChange }) {
   const ref = useRef(null);
+  const preview = useMemo(
+    () => (value instanceof File ? URL.createObjectURL(value) : value),
+    [value],
+  );
   return (
     <div className="flex items-end justify-between gap-3">
-      {value ? (
-        <FoodImage src={value} alt="Preview" className="h-[72px] w-[72px] rounded-lg" />
+      {preview ? (
+        <FoodImage src={preview} alt="Preview" className="h-[72px] w-[72px] rounded-lg" />
       ) : (
         <div className="flex h-[72px] w-[72px] items-center justify-center rounded-lg bg-[#d9d9d9]">
           <ImageIcon className="h-7 w-7 text-gray-500" strokeWidth={1.6} />
@@ -30,7 +35,7 @@ export default function ImageUpload({ value, onChange }) {
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) onChange(URL.createObjectURL(f));
+            if (f) onChange(f); // kirim File asli, bukan objectURL
           }}
         />
       </div>

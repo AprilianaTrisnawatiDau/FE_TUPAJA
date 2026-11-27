@@ -1,24 +1,67 @@
 "use client";
 import { ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import BottomNav from "@/components/layout/BottomNav";
 import PageHeader from "@/components/layout/PageHeader";
 import Button from "@/components/ui/Button";
 import FoodImage from "@/components/ui/FoodImage";
 import { Modal, SuccessPopup } from "@/components/ui/Modal";
 import { cn } from "@/lib/format";
-import { statusStok, useStore } from "@/lib/store";
+import { getStocksAdmin, updateStockAdmin } from "@/services/adminService";
+
+/* Peta status stok dari backend -> kelas warna badge */
+const clsStatusStok = {
+  Habis: "bg-merah-soft text-merah",
+  Menipis: "bg-brand-soft text-brand-dark",
+  Tersedia: "bg-hijau-soft text-hijau",
+};
+
 export default function StokPage() {
-  const { menu, kategori, ubahMenu } = useStore();
+  const [stokList, setStokList] = useState([]); // data dari /admin/stock
+  const [error, setError] = useState("");
   const [cari, setCari] = useState("");
-  const [filter, setFilter] = useState("semua");
+  const [filter, setFilter] = useState("semua"); // "semua" atau nama kategori
   const [edit, setEdit] = useState(null);
   const [jumlah, setJumlah] = useState("0");
   const [sukses, setSukses] = useState(false);
-  const daftar = menu.filter(
-    (m) => (filter === "semua" || m.kategoriId === filter) && m.nama.toLowerCase().includes(cari.toLowerCase()),
+
+  // Muat data stok dari backend
+  async function muatStok() {
+    try {
+      const data = await getStocksAdmin();
+      setStokList(Array.isArray(data) ? data : []);
+      setError("");
+    } catch (e) {
+      console.error(e);
+      setError("Gagal memuat data stok.");
+    }
+  }
+  useEffect(() => {
+    // defer agar setState tidak dipanggil sinkron di body effect
+    const t = setTimeout(muatStok, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const daftarKategori = [...new Set(stokList.map((s) => s.category).filter(Boolean))];
+  const daftar = stokList.filter(
+    (s) =>
+      (filter === "semua" || s.category === filter) &&
+      s.menuTitle?.toLowerCase().includes(cari.toLowerCase()),
   );
-  const namaKategori = (id) => kategori.find((k) => k.id === id)?.nama ?? "-";
+
+  // Simpan perubahan stok ke backend
+  async function simpanStok() {
+    try {
+      await updateStockAdmin(edit.menuId, Math.max(0, Number(jumlah) || 0));
+      await muatStok();
+      setSukses(true);
+    } catch (e) {
+      console.error(e);
+      setError("Gagal memperbarui stok.");
+    }
+    setEdit(null);
+  }
+
   return (
     <main className="min-h-dvh">
       <PageHeader
@@ -28,9 +71,13 @@ export default function StokPage() {
         onSearch={setCari}
         searchPlaceholder="Cari"
       >
+        {error && (
+          <p className="mb-2 rounded-md bg-merah-soft px-3 py-1.5 text-[10px] font-semibold text-merah">{error}</p>
+        )}
+
         {/* Chip kategori */}
         <div className="no-scrollbar -mt-2 flex gap-2 overflow-x-auto px-5 pb-1">
-          {[{ id: "semua", nama: "Semua" }, ...kategori].map((k) => (
+          {[{ id: "semua", nama: "Semua" }, ...daftarKategori.map((n) => ({ id: n, nama: n }))].map((k) => (
             <button
               key={k.id}
               onClick={() => setFilter(k.id)}
@@ -45,34 +92,32 @@ export default function StokPage() {
         </div>
 
         <div className="stagger mt-3 space-y-2.5 px-5" key={filter + cari}>
-          {daftar.map((m) => {
-            const st = statusStok(m.stok);
-            return (
-              <button
-                key={m.id}
-                onClick={() => {
-                  setEdit(m);
-                  setJumlah(String(m.stok));
-                }}
-                className="press flex w-full items-center gap-3 rounded-lg border-2 border-garis p-2 text-left hover:border-brand/60"
-              >
-                <FoodImage
-                  src={m.gambar}
-                  alt={m.nama}
-                  minuman={m.kategoriId === "minuman"}
-                  className="h-11 w-11 shrink-0 rounded-md"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold">{m.nama}</p>
-                  <p className="text-[8.5px] text-teks-muda">{namaKategori(m.kategoriId)}</p>
-                  <p className="text-[9px]">Stok : {m.stok} Porsi</p>
-                </div>
-                <span className={cn("rounded px-2.5 py-0.5 text-[8.5px] font-semibold", st.cls)}>{st.label}</span>
-                <ChevronRight className="h-4 w-4 text-gray-500" />
-              </button>
-            );
-          })}
-          {!daftar.length && <p className="py-8 text-center text-[11px] text-teks-muda">Menu tidak ditemukan.</p>}
+          {daftar.map((s) => (
+            <button
+              key={s.menuId}
+              onClick={() => {
+                setEdit(s);
+                setJumlah(String(s.stock));
+              }}
+              className="press flex w-full items-center gap-3 rounded-lg border-2 border-garis p-2 text-left hover:border-brand/60"
+            >
+              <FoodImage src={s.coverImage} alt={s.menuTitle} className="h-11 w-11 shrink-0 rounded-md" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold">{s.menuTitle}</p>
+                <p className="text-[8.5px] text-teks-muda">{s.category}</p>
+                <p className="text-[9px]">Stok : {s.stock} Porsi</p>
+              </div>
+              <span className={cn("rounded px-2.5 py-0.5 text-[8.5px] font-semibold", clsStatusStok[s.stockStatus])}>
+                {s.stockStatus}
+              </span>
+              <ChevronRight className="h-4 w-4 text-gray-500" />
+            </button>
+          ))}
+          {!daftar.length && (
+            <p className="py-8 text-center text-[11px] text-teks-muda">
+              {stokList.length ? "Menu tidak ditemukan." : "Memuat..."}
+            </p>
+          )}
         </div>
       </PageHeader>
 
@@ -83,13 +128,12 @@ export default function StokPage() {
           <>
             <div className="flex items-center gap-3">
               <FoodImage
-                src={edit.gambar}
-                alt={edit.nama}
-                minuman={edit.kategoriId === "minuman"}
+                src={edit.coverImage}
+                alt={edit.menuTitle}
                 className="h-[84px] w-[84px] shrink-0 rounded-lg border-2 border-garis"
               />
               <div>
-                <p className="text-[13px] font-bold">{edit.nama}</p>
+                <p className="text-[13px] font-bold">{edit.menuTitle}</p>
                 <p className="mt-3 text-[10px] font-semibold">Jumlah Stok</p>
                 <div className="mt-1 flex items-center gap-2">
                   <input
@@ -103,14 +147,7 @@ export default function StokPage() {
                 </div>
               </div>
             </div>
-            <Button
-              className="mt-4 w-full py-1.5 text-[11px]"
-              onClick={() => {
-                ubahMenu(edit.id, { stok: Math.max(0, Number(jumlah) || 0) });
-                setEdit(null);
-                setSukses(true);
-              }}
-            >
+            <Button className="mt-4 w-full py-1.5 text-[11px]" onClick={simpanStok}>
               Perbarui Stok
             </Button>
           </>

@@ -54,7 +54,7 @@ export function Modal({ open, onClose, children, className, title }) {
             keluar ? "animate-pop-out" : "animate-pop",
             className
           )}
-          role="dialog"
+          role="dialog"     
           aria-modal
         >
           {title && (

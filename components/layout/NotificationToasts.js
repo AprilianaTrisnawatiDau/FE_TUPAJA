@@ -1,5 +1,5 @@
 "use client";
-import { Wallet, UtensilsCrossed } from "lucide-react";
+import { BellRing, HandCoins, Wallet } from "lucide-react";
 import { useStore } from "@/lib/store";
 /* Notifikasi hitam di atas layar (Pembayaran Masuk / Pesanan Baru) */
 export default function NotificationToasts() {
@@ -14,9 +14,17 @@ export default function NotificationToasts() {
           className="animate-slide-down pointer-events-auto flex items-start gap-2.5 rounded-lg bg-black px-3 py-2.5 text-left text-white shadow-xl"
         >
           <span
-            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${n.jenis === "bayar" ? "bg-hijau" : "bg-brand"}`}
+            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+              n.jenis === "bayar" ? "bg-hijau" : n.jenis === "validasi" ? "bg-merah" : "bg-brand"
+            }`}
           >
-            {n.jenis === "bayar" ? <Wallet className="h-3 w-3" /> : <UtensilsCrossed className="h-3 w-3" />}
+            {n.jenis === "bayar" ? (
+              <Wallet className="h-3 w-3" />
+            ) : n.jenis === "validasi" ? (
+              <HandCoins className="h-3 w-3" />
+            ) : (
+              <BellRing className="h-3 w-3" />
+            )}
           </span>
           <span>
             <span className="block text-[9px] text-gray-400">Warung Tupaja</span>

@@ -2,33 +2,59 @@
 import { ArrowLeft, CircleCheck, CircleUserRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Field";
 import { ConfirmDialog } from "@/components/ui/Modal";
-import { useStore } from "@/lib/store";
+import { changePassword, getProfile, logoutAdmin } from "@/services/adminService";
+
 export default function ProfilePage() {
   const router = useRouter();
-  const { admin, ubahPassword } = useStore();
+  const [admin, setAdmin] = useState(null); // data profil dari backend
   const [lama, setLama] = useState("");
   const [baru, setBaru] = useState("");
   const [konfirmasi, setKonfirmasi] = useState("");
   const [error, setError] = useState("");
   const [berhasil, setBerhasil] = useState(false);
   const [logout, setLogout] = useState(false);
-  function simpan() {
+
+  // Muat profil dari backend
+  useEffect(() => {
+    async function muat() {
+      try {
+        setAdmin(await getProfile());
+      } catch (e) {
+        console.error(e);
+        setError("Gagal memuat profil.");
+      }
+    }
+    muat();
+  }, []);
+
+  // Ubah password (validasi dilakukan backend)
+  async function simpan() {
     setError("");
     if (!lama || !baru || !konfirmasi) return setError("Semua kolom password wajib diisi.");
-    if (lama !== admin.password) return setError("Password lama salah.");
-    if (baru.length < 8) return setError("Password baru minimal 8 karakter.");
     if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
-    ubahPassword(baru);
-    setLama("");
-    setBaru("");
-    setKonfirmasi("");
-    setBerhasil(true);
-    setTimeout(() => setBerhasil(false), 2000);
+    try {
+      await changePassword({ oldPassword: lama, newPassword: baru, confirmPassword: konfirmasi });
+      setLama("");
+      setBaru("");
+      setKonfirmasi("");
+      setBerhasil(true);
+      setTimeout(() => setBerhasil(false), 2000);
+    } catch (e) {
+      console.error(e);
+      setError(typeof e.message === "string" ? e.message : "Gagal mengubah password.");
+    }
   }
+
+  // Logout: hapus token lalu ke halaman login
+  function prosesLogout() {
+    logoutAdmin();
+    router.replace("/login");
+  }
+
   return (
     <main className="min-h-dvh bg-cream">
       {/* Header krem */}
@@ -49,7 +75,7 @@ export default function ProfilePage() {
       <div className="anim-sheet stagger -mt-6 min-h-[70dvh] rounded-t-[24px] bg-white pb-10">
         <section className="px-6 pt-5 pb-5">
           <h2 className="mb-3 text-[12px] font-bold">Informasi Akun</h2>
-          <Input label="Username" value={admin.username === "admin" ? "Admin" : admin.username} readOnly />
+          <Input label="Username" value={admin?.username ?? "Memuat..."} readOnly />
         </section>
 
         <hr className="border-t-[6px] border-gray-100" />
@@ -98,7 +124,7 @@ export default function ProfilePage() {
         }
         confirmText="Logout"
         onCancel={() => setLogout(false)}
-        onConfirm={() => router.replace("/login")}
+        onConfirm={prosesLogout}
       />
     </main>
   );

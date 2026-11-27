@@ -3,27 +3,113 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { usePesananPelangganMentah } from "../../../lib/pesananPelanggan";
+import { getOrders } from "@/services/customerService";
 import { useIsClient } from "../../../hooks/useIsClient";
 import styles from "./tracking.module.css";
 
-// Pesanan selesai masih tampil sebentar, lalu hilang dari daftar
+// pesanan Selesai disembunyikan 10 detik setelah terlihat selesai
 const LAMA_TAMPIL_SELESAI = 10000;
+const KUNCI_SELESAI = "warungTupaja_selesaiDilihat";
+
+function bacaSelesai() {
+  try {
+    return JSON.parse(localStorage.getItem(KUNCI_SELESAI) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+// catat kapan tiap pesanan pertama kali terlihat berstatus Selesai
+function catatSelesai(daftar) {
+  const catatan = bacaSelesai();
+  daftar.forEach((o) => {
+    if (o.status === "Selesai" && !catatan[o.id]) catatan[o.id] = Date.now();
+  });
+  try {
+    localStorage.setItem(KUNCI_SELESAI, JSON.stringify(catatan));
+  } catch {}
+  return catatan;
+}
 
 function formatRupiah(value) {
   return `Rp${Number(value || 0).toLocaleString("id-ID")}`;
 }
 
+// Map status backend ke label UI
+function labelStatus(status) {
+  switch (status) {
+    case "Menunggu_pembayaran":
+      return "Menunggu Pembayaran";
+    case "Menunggu":
+      return "Menunggu";
+    case "Proses":
+      return "Proses";
+    case "Selesai":
+      return "Selesai";
+    case "Batal":
+      return "Batal";
+    default:
+      return status;
+  }
+}
+
+// Kelas badge CSS sesuai status
+function kelasStatus(status, styles) {
+  if (status === "Menunggu_pembayaran" || status === "Menunggu") {
+    return styles.menunggu;
+  }
+  if (status === "Proses") return styles.proses;
+  return styles.selesai;
+}
+
 export default function TrackingPage() {
   const router = useRouter();
-  // Status pesanan ikut berubah otomatis saat admin memperbarui pesanan
-  const pesanan = usePesananPelangganMentah();
   const isClient = useIsClient();
+  // Daftar pesanan session ini dari backend
+  const [pesanan, setPesanan] = useState([]);
+  const [error, setError] = useState("");
+  const [sesiSelesai, setSesiSelesai] = useState(false);
+  const [waktuSelesai, setWaktuSelesai] = useState({});
   const [sekarang, setSekarang] = useState(() => Date.now());
 
+  // jam kecil untuk menghitung 10 detik
   useEffect(() => {
-    const timer = setInterval(() => setSekarang(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const t = setInterval(() => setSekarang(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Polling getOrders tiap 8 detik
+  useEffect(() => {
+    let dibatalkan = false;
+
+    async function ambilPesanan() {
+      try {
+        const data = await getOrders();
+        if (!dibatalkan) {
+          const daftar = Array.isArray(data) ? data : [];
+          setPesanan(daftar);
+          setWaktuSelesai(catatSelesai(daftar));
+          setError("");
+        }
+      } catch (err) {
+        if (dibatalkan) return;
+        // semua pesanan sudah Selesai/Batal -> BE menutup session
+        if (err.sesiBerakhir) {
+          setSesiSelesai(true);
+          clearInterval(interval);
+          return;
+        }
+        setError(err.message || "Gagal memuat pesanan.");
+      }
+    }
+
+    ambilPesanan();
+    const interval = setInterval(ambilPesanan, 8000);
+
+    return () => {
+      dibatalkan = true;
+      clearInterval(interval);
+    };
   }, []);
 
   function handleBatalkan(orderId) {
@@ -34,13 +120,15 @@ export default function TrackingPage() {
 
   if (!isClient) return null;
 
-  const pesananAktif = pesanan.filter((order) => {
-    if (order.status === "Dibatalkan") return false;
-    if (order.status === "Selesai") {
-      return sekarang - Number(order.waktuSelesai || 0) < LAMA_TAMPIL_SELESAI;
-    }
-    return true;
-  });
+  // Sembunyikan pesanan yang dibatalkan dari daftar
+  const pesananAktif = pesanan.filter(
+    (order) =>
+      order.status !== "Batal" &&
+      !(
+        order.status === "Selesai" &&
+        sekarang - (waktuSelesai[order.id] ?? sekarang) > LAMA_TAMPIL_SELESAI
+      )
+  );
 
   return (
     <main className={styles.page}>
@@ -61,19 +149,34 @@ export default function TrackingPage() {
             </header>
 
             <div className={styles.scrollableContent}>
-              {pesananAktif.length > 0 ? (
+              {sesiSelesai ? (
+                <div className={styles.emptyTracking}>
+                  <h3>Pesanan Selesai</h3>
+                  <p>Terima kasih sudah memesan di Warung Tupaja. Selamat menikmati!</p>
+                  <Link href="/splash" className={styles.btnPesanLagi}>
+                    Pesan Lagi
+                  </Link>
+                </div>
+              ) : error ? (
+                <div className={styles.emptyTracking}>
+                  <h3>Terjadi kesalahan</h3>
+                  <p>{error}</p>
+                </div>
+              ) : pesananAktif.length > 0 ? (
                 <div className={styles.ordersList}>
                   {pesananAktif.map((order) => (
                     <article className={styles.orderCard} key={order.id}>
                       <div className={styles.tableBanner}>
                         <strong>
-                          Pesanan #{order.nomorPesanan}
+                          Pesanan #{order.id}
                         </strong>
 
                         <div className={styles.antrianSection}>
-                          <span>No. Meja : 1</span>
+                          <span>
+                            No. Meja : {order.table?.tableNumber || "-"}
+                          </span>
                           <span className={styles.antrianDivider}>—</span>
-                          <span>Antrian : {order.nomorAntrian}</span>
+                          <span>Antrian : {order.queue}</span>
                         </div>
                       </div>
 
@@ -81,15 +184,15 @@ export default function TrackingPage() {
                         {order.items.map((item, index) => (
                           <div
                             className={styles.trackingItem}
-                            key={`${order.id}-${item.name}-${index}`}
+                            key={`${order.id}-${item.title}-${index}`}
                           >
                             <img
-                              src={item.image || "/images/Nasi Goreng.jpeg"}
-                              alt={item.name}
+                              src="/images/Nasi Goreng.jpeg"
+                              alt={item.title}
                             />
 
                             <div className={styles.trackingDetails}>
-                              <h4>{item.name}</h4>
+                              <h4>{item.title}</h4>
                               <p>
                                 Harga&nbsp; : {formatRupiah(item.price)}
                               </p>
@@ -102,15 +205,12 @@ export default function TrackingPage() {
                       <div className={styles.trackingFooter}>
                         <div className={styles.footerTopRow}>
                           <span
-                            className={`${styles.statusBadge} ${
-                              order.status === "Menunggu"
-                                ? styles.menunggu
-                                : order.status === "Proses"
-                                  ? styles.proses
-                                  : styles.selesai
-                            }`}
+                            className={`${styles.statusBadge} ${kelasStatus(
+                              order.status,
+                              styles
+                            )}`}
                           >
-                            {order.status}
+                            {labelStatus(order.status)}
                           </span>
 
                           <div className={styles.trackingTotal}>

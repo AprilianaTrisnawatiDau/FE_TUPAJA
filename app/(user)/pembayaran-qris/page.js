@@ -4,10 +4,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  getOrder,
-  updateOrder,
-} from "../../../services/orderStorage";
+import { getOrders } from "@/services/customerService";
 import styles from "./pembayaran-qris.module.css";
 import { ClientOnly } from "../../../hooks/useIsClient";
 
@@ -20,29 +17,47 @@ function PembayaranQrisContent() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("orderId");
 
-  // data pesanan dibaca langsung saat komponen dibuat (hanya jalan di browser)
-  const [pesanan, setPesanan] = useState(() =>
-    orderId ? getOrder(orderId) : null
-  );
+  // Data payment asli dari backend, disimpan saat checkout
+  const [payment, setPayment] = useState(() => {
+    try {
+      const saved = localStorage.getItem("warungTupaja_lastPayment");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      // data payment tidak valid -> biarkan null
+      return null;
+    }
+  });
+
   const [showModal, setShowModal] = useState(false);
 
-  // simulasi: pembayaran QRIS dianggap lunas setelah 3 detik
+  // Polling getOrders: cek apakah paymentStatus sudah "Berhasil"
   useEffect(() => {
-    const data = orderId ? getOrder(orderId) : null;
+    let dibatalkan = false;
 
-    if (!data || data.pembayaran === "Lunas") return;
+    async function cekPembayaran() {
+      try {
+        const daftar = await getOrders();
+        if (dibatalkan) return;
+        const target = (Array.isArray(daftar) ? daftar : []).find(
+          (order) => String(order.id) === String(orderId)
+        );
 
-    const timer = setTimeout(() => {
-      updateOrder(orderId, { pembayaran: "Lunas" });
+        if (target && target.paymentStatus === "Berhasil") {
+          setShowModal(true);
+        }
+      } catch {
+        // polling gagal -> coba lagi pada interval berikutnya
+      }
+    }
 
-      setPesanan((current) =>
-        current ? { ...current, pembayaran: "Lunas" } : current
-      );
+    if (!orderId) return;
+    cekPembayaran();
+    const interval = setInterval(cekPembayaran, 8000);
 
-      setShowModal(true);
-    }, 3000);
-
-    return () => clearTimeout(timer);
+    return () => {
+      dibatalkan = true;
+      clearInterval(interval);
+    };
   }, [orderId]);
 
   function handleSelesai() {
@@ -71,7 +86,7 @@ function PembayaranQrisContent() {
             </header>
 
             <div className={styles.qrisContainer}>
-              {pesanan ? (
+              {payment ? (
                 <>
                   <div className={styles.qrisCard}>
                     <div className={styles.qrisLogo}>
@@ -83,9 +98,10 @@ function PembayaranQrisContent() {
                       Warung Tupaja
                     </div>
 
+                    {/* QR Code asli dari backend */}
                     <img
-                      src="/images/qris-dummy.svg"
-                      alt="QRIS Code Dummy"
+                      src={payment.qrCodeUrl}
+                      alt="QRIS Code"
                       className={styles.qrisCodeImg}
                     />
 
@@ -94,7 +110,7 @@ function PembayaranQrisContent() {
                     </div>
 
                     <div className={styles.qrisHarga}>
-                      {formatRupiah(pesanan.total)}
+                      {formatRupiah(payment.amount)}
                     </div>
                   </div>
 
@@ -103,7 +119,7 @@ function PembayaranQrisContent() {
                   </p>
                 </>
               ) : (
-                <p>Data pesanan tidak ditemukan.</p>
+                <p>Data pembayaran tidak ditemukan.</p>
               )}
             </div>
 

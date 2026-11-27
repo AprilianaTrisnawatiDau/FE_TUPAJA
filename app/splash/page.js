@@ -3,21 +3,45 @@
 
 import { useEffect } from "react";
 import Image from "next/image";
-import { getStatusWarung } from "../../lib/statusWarung";
+import { ensureCustomerSession, getStoreStatus } from "@/services/customerService";
 import styles from "../splash.module.css";
 
 export default function SplashPage() {
   useEffect(() => {
-    const timer = setTimeout(() => {
-      // Cek status yang diatur admin (Tutup/Buka Warung di dashboard)
-      if (getStatusWarung().buka) {
-        window.location.replace("/home");
-      } else {
-        window.location.replace("/home?tutup=true");
+    let selesai = false;
+    // Ambil status warung dari backend dan simpan ke localStorage
+    // supaya halaman lain (home, dll.) bisa membaca secara sinkron.
+    async function muat() {
+      // batas tunggu 8 detik (lewat ngrok bisa lambat); jangan langsung dianggap tutup
+      const timer = setTimeout(() => {
+        if (!selesai) {
+          selesai = true;
+          localStorage.setItem("warungTupaja_status", "buka");
+          window.location.replace("/home");
+        }
+      }, 8000);
+      try {
+        // /status butuh session pelanggan, jadi pastikan session dibuat dulu.
+        // "TB-1" = meja default (seeder); jika URL punya ?qr= akan dipakai dulu.
+        await ensureCustomerSession("TB-1");
+        const isOpen = await getStoreStatus();
+        localStorage.setItem(
+          "warungTupaja_status",
+          isOpen ? "buka" : "tutup"
+        );
+      } catch {
+        // Gagal fetch (koneksi/BE mati) -> jangan klaim warung tutup;
+        // halaman menu akan menampilkan pesan gagal memuat sendiri.
+        localStorage.setItem("warungTupaja_status", "buka");
       }
-    }, 2000);
-
-    return () => clearTimeout(timer);
+      clearTimeout(timer);
+      if (!selesai) {
+        selesai = true;
+        const status = localStorage.getItem("warungTupaja_status");
+        window.location.replace(status === "buka" ? "/home" : "/home?tutup=true");
+      }
+    }
+    muat();
   }, []);
 
   return (

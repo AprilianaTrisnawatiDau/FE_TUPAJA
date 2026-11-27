@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getStatusWarung, useStatusWarung } from "../../../lib/statusWarung";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import styles from "./home.module.css";
 
 import {
-  categories,
-  popularMenus,
-  categoryItems,
-} from "../../../data/menuData";
+  ensureCustomerSession,
+  getCustomerMenu,
+} from "@/services/customerService";
 
 import MobileFrame from "../../../components/layout/MobileFrame";
 import BottomNav from "../../../components/layout/CustomerBottomNav";
@@ -20,6 +18,24 @@ import PopularMenu from "../../../components/home/PopularMenu";
 import CategoryMenu from "../../../components/home/CategoryMenu";
 import MenuCard from "../../../components/home/MenuCard";
 import { ClientOnly, bacaStorage } from "../../../hooks/useIsClient";
+import { gambarCadangan } from "../../../lib/gambarCadangan";
+
+// status warung dari localStorage yang diisi halaman splash ("buka"/"tutup")
+function bacaStatusWarung() {
+  if (typeof window === "undefined") return "buka";
+  return localStorage.getItem("warungTupaja_status") || "buka";
+}
+
+//satu item menu backend ke bentuk yang dipakai komponen UI
+function mapMenu(item) {
+  return {
+    id: item.id,
+    name: item.title,
+    price: item.price,
+    image: item.coverImage || gambarCadangan(item.title, item.category),
+    soldOut: !item.isAvailable || Number(item.stok || 0) <= 0,
+  };
+}
 
 function HomeContent({ showClosedInitially = false }) {
   const searchParams = useSearchParams();
@@ -30,20 +46,24 @@ function HomeContent({ showClosedInitially = false }) {
     const savedCart = bacaStorage("warungTupaja_cart", []);
     return Array.isArray(savedCart) ? savedCart : [];
   });
-  const [activeCategory, setActiveCategory] = useState(
-    categories?.[0]?.id || ""
-  );
+  const [activeCategory, setActiveCategory] = useState("");
   const [keyword, setKeyword] = useState("");
+
+  // Data menu dari backend
+  const [categories, setCategories] = useState([]);
+  const [popularMenus, setPopularMenus] = useState([]);
+  const [categoryItems, setCategoryItems] = useState([]);
+  const [tableNumber, setTableNumber] = useState("");
+  const [menuError, setMenuError] = useState("");
+
   // Modal "warung tutup" langsung tampil bila warung sedang tutup
   const [showClosedModal, setShowClosedModal] = useState(
     () =>
       showClosedInitially ||
       searchParams.get("tutup") === "true" ||
-      !getStatusWarung().buka
+      bacaStatusWarung() !== "buka"
   );
-  // Kalau admin menutup warung saat pelanggan sedang di halaman ini, modal ikut muncul
-  const statusWarung = useStatusWarung();
-  const tampilModalTutup = showClosedModal || !statusWarung.buka;
+  const tampilModalTutup = showClosedModal || bacaStatusWarung() !== "buka";
 
   // Menyimpan data keranjang
   useEffect(() => {
@@ -52,6 +72,70 @@ function HomeContent({ showClosedInitially = false }) {
       JSON.stringify(cart)
     );
   }, [cart]);
+
+  // Ambil session pelanggan lalu menu dari backend
+  useEffect(() => {
+    let dibatalkan = false;
+
+    (async () => {
+      try {
+        // qrToken default seeder "TB-1", kecuali ada ?qr= / ?meja= di URL
+        await ensureCustomerSession("TB-1");
+        const data = await getCustomerMenu();
+        if (dibatalkan) return;
+
+        // Kategori unik berdasarkan field category (id kategori = nama kategori)
+        const daftarKategori = [];
+        const produkPerKategori = {};
+
+        (data.menu || []).forEach((item) => {
+          if (!produkPerKategori[item.category]) {
+            produkPerKategori[item.category] = [];
+            daftarKategori.push(item.category);
+          }
+          produkPerKategori[item.category].push(mapMenu(item));
+        });
+
+        setCategories(
+          daftarKategori.map((nama) => ({
+            id: nama,
+            name: nama,
+            products: produkPerKategori[nama],
+          }))
+        );
+        setCategoryItems(
+          daftarKategori.map((nama) => {
+            const pertama = (data.menu || []).find((m) => m.category === nama);
+            return {
+              id: nama,
+              name: nama,
+              image: pertama?.coverImage || gambarCadangan(nama),
+            };
+          })
+        );
+        setPopularMenus((data.popularMenu || []).map(mapMenu));
+        // buang isi keranjang yang menunya sudah tidak ada / habis di backend
+        const tersedia = new Map(
+          (data.menu || []).filter((m) => m.isAvailable !== false).map((m) => [m.id, m])
+        );
+        setCart((lama) =>
+          lama
+            .filter((it) => tersedia.has(it.id))
+            .map((it) => ({ ...it, name: tersedia.get(it.id).title, price: Number(tersedia.get(it.id).price) }))
+        );
+        setTableNumber(data.table?.tableNumber || "");
+        setActiveCategory(daftarKategori[0] || "");
+      } catch (err) {
+        if (!dibatalkan) {
+          setMenuError(err.message || "Gagal memuat menu.");
+        }
+      }
+    })();
+
+    return () => {
+      dibatalkan = true;
+    };
+  }, []);
 
   // Menambahkan produk ke keranjang
   const addToCart = (menu) => {
@@ -76,6 +160,7 @@ function HomeContent({ showClosedInitially = false }) {
       return [
         ...prevCart,
         {
+          id: menu.id,
           name: menu.name,
           price: menu.price,
           image: menu.image,
@@ -112,7 +197,7 @@ function HomeContent({ showClosedInitially = false }) {
     );
 
     return selectedCategory?.products || [];
-  }, [activeCategory, keyword]);
+  }, [activeCategory, keyword, categories]);
 
   // Menutup modal dan kembali ke halaman warung tutup
   const closeModalAndRedirect = () => {
@@ -141,7 +226,7 @@ function HomeContent({ showClosedInitially = false }) {
 
           <div className={styles.stickyHeaderContent}>
             <div className={styles.tableBanner}>
-              No. Meja : 1
+              {tableNumber ? `No. Meja : ${tableNumber}` : "No. Meja : -"}
             </div>
 
             {!keyword && (
@@ -166,11 +251,15 @@ function HomeContent({ showClosedInitially = false }) {
         </div>
 
         <div className={styles.scrollableMenuArea}>
-          {filteredMenus.length > 0 ? (
+          {menuError ? (
+            <div className={styles.emptySearch}>
+              <p>{menuError}</p>
+            </div>
+          ) : filteredMenus.length > 0 ? (
             <div className={styles.gridMenu}>
               {filteredMenus.map((item, index) => (
                 <MenuCard
-                  key={item.name}
+                  key={item.id}
                   styles={styles}
                   product={item}
                   onAdd={addToCart}

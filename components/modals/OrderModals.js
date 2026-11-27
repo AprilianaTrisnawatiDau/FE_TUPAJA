@@ -6,7 +6,7 @@ import FoodImage from "@/components/ui/FoodImage";
 import Logo from "@/components/ui/Logo";
 import { Modal } from "@/components/ui/Modal";
 import { INFO_WARUNG } from "@/lib/data";
-import { rupiah } from "@/lib/format";
+import { pad2, rupiah } from "@/lib/format";
 import { totalPesanan, useStore } from "@/lib/store";
 function Baris({ kiri, kanan, bold }) {
   return (
@@ -20,7 +20,7 @@ function KepalaPesanan({ p }) {
   return (
     <div className="flex justify-between">
       <div>
-        <p className="text-[11px] font-bold">No Meja {p.meja.toString().padStart(2, "0")}</p>
+        <p className="text-[11px] font-bold">No Meja {pad2(p.meja)}</p>
         <p className="text-[8.5px] text-teks-muda">{p.tanggal}</p>
       </div>
       <div className="text-right">

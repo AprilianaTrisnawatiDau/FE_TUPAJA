@@ -742,3 +742,14 @@
 .btnKembaliMenu::after {
   display: none;
 }
+
+.btnPesanLagi {
+  margin-top: 18px;
+  padding: 10px 28px;
+  border-radius: 10px;
+  background: #ff8a1f;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}

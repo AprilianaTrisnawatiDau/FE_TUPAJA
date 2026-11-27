@@ -1,7 +1,10 @@
 "use client";
+import { getToken } from "@/services/api";
+import { useIsClient } from "@/hooks/useIsClient";
 import { Star, Store, Info, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import BottomNav from "@/components/layout/BottomNav";
 import { DetailPesananModal, StrukModal } from "@/components/modals/OrderModals";
 import SalesChart from "@/components/SalesChart";
@@ -9,48 +12,119 @@ import Button from "@/components/ui/Button";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import FoodImage from "@/components/ui/FoodImage";
 import { Modal } from "@/components/ui/Modal";
+import { getCategoriesAdmin, getDashboard, getStoreStatusAdmin, updateStoreStatusAdmin } from "@/services/adminService";
 import { pad2, rupiah } from "@/lib/format";
-import { jumlahItem, totalPesanan, useStore } from "@/lib/store";
+
+/* Filter dropdown ("Hari"|"Minggu"|"Bulan") -> period backend */
+const mapPeriode = { Hari: "today", Minggu: "week", Bulan: "month" };
+
 const labelStatus = {
-  belum_bayar: { teks: "Belum Bayar", cls: "bg-merah-soft text-merah" },
-  menunggu: { teks: "Menunggu", cls: "bg-gray-200 text-gray-700" },
-  proses: { teks: "Proses", cls: "bg-brand-soft text-brand-dark" },
-  selesai: { teks: "Selesai", cls: "bg-hijau-soft text-hijau" },
-  dibatalkan: { teks: "Dibatalkan", cls: "bg-merah-soft text-merah" },
+  Menunggu_pembayaran: { teks: "Belum Bayar", cls: "bg-merah-soft text-merah" },
+  Menunggu: { teks: "Menunggu", cls: "bg-gray-200 text-gray-700" },
+  Proses: { teks: "Proses", cls: "bg-brand-soft text-brand-dark" },
+  Selesai: { teks: "Selesai", cls: "bg-hijau-soft text-hijau" },
+  Batal: { teks: "Dibatalkan", cls: "bg-merah-soft text-merah" },
 };
-let notifDemoSudah = false; // supaya notifikasi demo hanya muncul sekali
+
+/* Format tanggal & jam pesanan */
+const fmtTanggal = (d) =>
+  new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+const fmtJam = (d) =>
+  new Date(d).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+/* Ubah pesanan backend menjadi bentuk yang dipahami DetailPesananModal / StrukModal */
+function keModal(o) {
+  return {
+    ...o,
+    meja: o.tableNumber ?? o.table?.number ?? o.table,
+    user: o.customerName,
+    namaPembeli: o.customerName,
+    nomorUrut: o.queue ?? "-",
+    tanggal: fmtTanggal(o.createdAt),
+    jam: fmtJam(o.createdAt),
+    metodeBayar: o.paymentMethod ?? "-",
+    tipe: (o.orderType ?? "-").replaceAll("_", " "),
+    items: (o.items ?? []).map((it) => ({
+      menuId: it.menuId,
+      nama: it.menuName ?? it.title,
+      jumlah: it.quantity,
+      harga: it.subtotal, // agar total = jumlah subtotal
+      kategori: "-",
+      catatan: "",
+    })),
+    total: o.total,
+  };
+}
+
 export default function DashboardPage() {
-  const { menu, pesanan, warungBuka, waktuTutup, tutupWarung, bukaWarung, kirimNotifikasi } = useStore();
+  const router = useRouter();
+  const isClient = useIsClient();
   const [periode, setPeriode] = useState("Bulan");
+  const [dashboard, setDashboard] = useState(null);
+  const [warungBuka, setWarungBuka] = useState(true);
+  const [error, setError] = useState("");
+  const [idMinuman, setIdMinuman] = useState([]);
   const [modalTutup, setModalTutup] = useState(null);
   const [detail, setDetail] = useState(null);
   const [struk, setStruk] = useState(null);
-  // Simulasi notifikasi masuk (nanti diganti realtime dari backend)
+
+  // Cek token, redirect ke /login jika tidak ada
   useEffect(() => {
-    if (notifDemoSudah) return;
-    notifDemoSudah = true;
-    const t1 = setTimeout(
-      () => kirimNotifikasi({ jenis: "pesanan", judul: "Pesanan Baru", pesan: "Ada pesanan baru. Segera proses!" }),
-      1500,
-    );
-    const t2 = setTimeout(
-      () => kirimNotifikasi({ jenis: "bayar", judul: "Pembayaran Masuk", pesan: "Rp 30.000 dari Pelanggan" }),
-      3500,
-    );
+    if (!getToken()) router.push("/login");
+  }, [router]);
+
+  // Muat data dashboard + status warung dari backend
+  useEffect(() => {
+    let batal = false;
+    async function muat() {
+      try {
+        const [d, status, kategori] = await Promise.all([
+          getDashboard(mapPeriode[periode] ?? "month"),
+          getStoreStatusAdmin(),
+          getCategoriesAdmin().catch(() => []),
+        ]);
+        if (batal) return;
+        // id kategori minuman, agar Best Seller hanya berisi makanan
+        setIdMinuman((kategori || []).filter((k) => /minum/i.test(k.name)).map((k) => k.id));
+        setDashboard(d);
+        setWarungBuka(status);
+        setError("");
+      } catch (e) {
+        console.error(e);
+        if (!batal) setError("Gagal memuat data dashboard.");
+      }
+    }
+    if (getToken()) muat();
+    // muat ulang saat ada pesanan baru / berubah (dari PantauPesanan)
+    window.addEventListener("warungTupaja_pesananBerubah", muat);
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+      batal = true;
+      window.removeEventListener("warungTupaja_pesananBerubah", muat);
     };
-  }, [kirimNotifikasi]);
-  const bestSeller = useMemo(
-    () =>
-      [...menu]
-        .filter((m) => m.kategoriId !== "minuman")
-        .sort((a, b) => b.terjual - a.terjual)
-        .slice(0, 3),
-    [menu],
-  );
-  const terbaru = pesanan.filter((p) => p.status !== "dibatalkan").slice(0, 4);
+  }, [periode]);
+
+  /* Buka / tutup warung via backend */
+  async function ubahStatusWarung(isOpen) {
+    try {
+      const status = await updateStoreStatusAdmin(isOpen);
+      setWarungBuka(status);
+    } catch (e) {
+      console.error(e);
+      setError("Gagal mengubah status warung.");
+    }
+  }
+
+  const bestSeller = (dashboard?.bestSellerMenu ?? [])
+    .filter((m) => !idMinuman.includes(m.categoryId))
+    .slice(0, 3);
+  const terbaru = (dashboard?.newestOrder ?? []).filter((p) => p.status !== "Batal").slice(0, 4);
+  const grafik = dashboard?.graphic?.salesOverview ?? [];
+
+  if (!isClient || !getToken()) {
+    // token check di atas sudah redirect, cukup render kosong singkat
+    return null;
+  }
+
   return (
     <main className="min-h-dvh">
       <header className="bg-brand px-5 pt-6 pb-12 text-white">
@@ -81,6 +155,9 @@ export default function DashboardPage() {
       </header>
 
       <div className="anim-sheet relative -mt-7 rounded-t-[26px] bg-white px-4 pt-4">
+        {error && (
+          <p className="mb-2 rounded-md bg-merah-soft px-3 py-1.5 text-[10px] font-semibold text-merah">{error}</p>
+        )}
         {!warungBuka && (
           <button
             onClick={() => setModalTutup("ditutup")}
@@ -91,81 +168,90 @@ export default function DashboardPage() {
           </button>
         )}
 
-        {/* Grafik */}
-        <section className="anim-fade-up rounded-xl border-2 border-garis p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-[12px] font-bold">Grafik Penjualan</h2>
-            <FilterDropdown value={periode} onChange={setPeriode} />
-          </div>
-          <div className="rounded-lg border border-garis p-2">
-            <p className="text-[7px] font-semibold">Grafik Penjualan</p>
-            <SalesChart periode={periode} />
-          </div>
-        </section>
-
-        <hr className="my-4 border-t-2 border-brand/60" />
-
-        {/* Best seller */}
-        <section>
-          <h2 className="mb-2 flex items-center gap-1 text-[12px] font-bold">
-            <Star className="h-4 w-4 fill-brand text-brand" /> Menu Best Seller
-          </h2>
-          <div className="stagger grid grid-cols-3 gap-2.5">
-            {bestSeller.map((m) => (
-              <div key={m.id} className="press group overflow-hidden rounded-lg border-2 border-brand p-1.5">
-                <div className="overflow-hidden rounded-md">
-                  <FoodImage
-                    src={m.gambar}
-                    alt={m.nama}
-                    className="aspect-square w-full rounded-md transition duration-500 group-hover:scale-110"
-                  />
-                </div>
-                <p className="mt-1 text-[8.5px] leading-tight font-bold">{m.nama}</p>
-                <p className="text-right text-[7px] text-teks-muda">Terjual {m.terjual}</p>
+        {!dashboard ? (
+          <p className="py-8 text-center text-[11px] text-teks-muda">Memuat...</p>
+        ) : (
+          <>
+            {/* Grafik */}
+            <section className="anim-fade-up rounded-xl border-2 border-garis p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-[12px] font-bold">Grafik Penjualan</h2>
+                <FilterDropdown value={periode} onChange={setPeriode} />
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="rounded-lg border border-garis p-2">
+                <p className="text-[7px] font-semibold">Grafik Penjualan</p>
+                <SalesChart periode={periode} data={grafik} />
+              </div>
+            </section>
 
-        <hr className="my-4 border-t-2 border-brand/60" />
+            <hr className="my-4 border-t-2 border-brand/60" />
 
-        {/* Pesanan terbaru */}
-        <section>
-          <h2 className="mb-2 text-[12px] font-bold">Pesanan Terbaru</h2>
-          <div className="stagger space-y-3">
-            {terbaru.map((p) => {
-              const st = labelStatus[p.status];
-              return (
-                <div key={p.id} className="press rounded-lg border-2 border-brand p-2.5">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-merah text-[9px] font-bold text-white">
-                        {pad2(p.nomor)}
-                      </span>
-                      <span className="text-[11px] font-bold">No Meja {pad2(p.meja)}</span>
+            {/* Best seller */}
+            <section>
+              <h2 className="mb-2 flex items-center gap-1 text-[12px] font-bold">
+                <Star className="h-4 w-4 fill-brand text-brand" /> Menu Best Seller
+              </h2>
+              <div className="stagger grid grid-cols-3 gap-2.5">
+                {bestSeller.map((m) => (
+                  <div key={m.id} className="press group overflow-hidden rounded-lg border-2 border-brand p-1.5">
+                    <div className="overflow-hidden rounded-md">
+                      <FoodImage
+                        src={m.coverImage}
+                        alt={m.title}
+                        className="aspect-square w-full rounded-md transition duration-500 group-hover:scale-110"
+                      />
                     </div>
-                    <div className="text-right">
-                      <p className="text-[11px] font-bold">{rupiah(totalPesanan(p))}</p>
-                      <p className="text-[7.5px] text-teks-muda">{p.jam}</p>
+                    <p className="mt-1 text-[8.5px] leading-tight font-bold">{m.title}</p>
+                    <p className="text-right text-[7px] text-teks-muda">Terjual {m.totalTerjual}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <hr className="my-4 border-t-2 border-brand/60" />
+
+            {/* Pesanan terbaru */}
+            <section>
+              <h2 className="mb-2 text-[12px] font-bold">Pesanan Terbaru</h2>
+              <div className="stagger space-y-3">
+                {terbaru.map((p) => {
+                  const st = labelStatus[p.status] ?? { teks: p.status, cls: "bg-gray-200 text-gray-700" };
+                  return (
+                    <div key={p.id} className="press rounded-lg border-2 border-brand p-2.5">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-merah text-[9px] font-bold text-white">
+                            {pad2(p.queue)}
+                          </span>
+                          <span className="text-[11px] font-bold">No Meja {pad2(p.tableNumber)}</span>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[11px] font-bold">{rupiah(p.total)}</p>
+                          <p className="text-[7.5px] text-teks-muda">{fmtJam(p.createdAt)}</p>
+                        </div>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between">
+                        <p className="text-[9.5px]">
+                          {p.totalQuantity} item - {p.totalMenuType} Jenis Menu
+                        </p>
+                        <span className={`rounded px-3 py-0.5 text-[8.5px] font-semibold ${st.cls}`}>{st.teks}</span>
+                      </div>
+                      <button
+                        onClick={() => setDetail(keModal(p))}
+                        className="mt-2 w-full rounded-md border border-garis py-1 text-[9px] text-gray-600 transition hover:border-brand hover:bg-brand-soft hover:text-brand-dark active:scale-[0.98]"
+                      >
+                        Lihat Detail Pesanan
+                      </button>
                     </div>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between">
-                    <p className="text-[9.5px]">
-                      {jumlahItem(p)} item - {p.items.length} Jenis Menu
-                    </p>
-                    <span className={`rounded px-3 py-0.5 text-[8.5px] font-semibold ${st.cls}`}>{st.teks}</span>
-                  </div>
-                  <button
-                    onClick={() => setDetail(p)}
-                    className="mt-2 w-full rounded-md border border-garis py-1 text-[9px] text-gray-600 transition hover:border-brand hover:bg-brand-soft hover:text-brand-dark active:scale-[0.98]"
-                  >
-                    Lihat Detail Pesanan
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                  );
+                })}
+                {!terbaru.length && (
+                  <p className="py-6 text-center text-[11px] text-teks-muda">Belum ada pesanan.</p>
+                )}
+              </div>
+            </section>
+          </>
+        )}
       </div>
 
       <BottomNav />
@@ -194,7 +280,7 @@ export default function DashboardPage() {
             variant="merah"
             className="min-w-[80px] py-1.5 text-[10.5px]"
             onClick={() => {
-              tutupWarung();
+              ubahStatusWarung(false);
               setModalTutup("ditutup");
             }}
           >
@@ -220,18 +306,12 @@ export default function DashboardPage() {
         <Button
           className="mt-3 px-4 py-1.5 text-[10.5px]"
           onClick={() => {
-            bukaWarung();
+            ubahStatusWarung(true);
             setModalTutup(null);
           }}
         >
           Buka Kembali Warung
         </Button>
-        {waktuTutup && (
-          <div className="mx-auto mt-2 w-fit rounded-md bg-brand-soft px-4 py-1 text-[9px]">
-            <p className="font-semibold">Ditutup pada</p>
-            <p>{waktuTutup}</p>
-          </div>
-        )}
       </Modal>
 
       <DetailPesananModal

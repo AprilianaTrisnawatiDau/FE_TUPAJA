@@ -2,8 +2,11 @@
 import { CupSoda, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/format";
+import { gambarCadangan } from "@/lib/gambarCadangan";
 /* Gambar makanan dengan fallback placeholder kalau file belum ada. */
-export default function FoodImage({ src, alt, className, minuman = false }) {
+export default function FoodImage({ src: srcAsli, alt, className, minuman = false }) {
+  // Menu dari backend yang belum punya foto memakai gambar lokal sesuai namanya
+  const src = srcAsli || gambarCadangan(alt);
   const [gagal, setGagal] = useState(null);
   const error = !src || gagal === src;
   // gambar bisa gagal dimuat sebelum React siap (SSR) -> cek manual

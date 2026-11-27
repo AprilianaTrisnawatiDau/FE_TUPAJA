@@ -1,6 +1,6 @@
 "use client";
 import { ArrowLeft, ChevronRight, CirclePlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import BottomNav from "@/components/layout/BottomNav";
 import PageHeader from "@/components/layout/PageHeader";
 import { KategoriFormModal, MenuFormModal } from "@/components/modals/MenuForms";
@@ -8,7 +8,13 @@ import Button from "@/components/ui/Button";
 import FoodImage from "@/components/ui/FoodImage";
 import { ConfirmDialog, SuccessPopup } from "@/components/ui/Modal";
 import { cn, rupiah } from "@/lib/format";
-import { useStore } from "@/lib/store";
+import {
+  activateMenu,
+  deleteCategory,
+  deleteMenu,
+  getCategoriesAdmin,
+  getMenusAdmin,
+} from "@/services/adminService";
 /* Tombol ikon edit (kotak oranye) & hapus (tong sampah) */
 function AksiIkon({ onEdit, onHapus }) {
   return (
@@ -36,8 +42,9 @@ function AksiIkon({ onEdit, onHapus }) {
   );
 }
 export default function MenuPage() {
-  const store = useStore();
-  const { kategori, menu } = store;
+  const [kategori, setKategori] = useState([]);
+  const [menu, setMenu] = useState([]);
+  const [error, setError] = useState("");
   const [tab, setTab] = useState("kategori");
   const [cari, setCari] = useState("");
   const [detailId, setDetailId] = useState(null); // kategori yang dibuka
@@ -49,19 +56,79 @@ export default function MenuPage() {
   const [hapusMenu, setHapusMenu] = useState(null);
   const [ubahStatus, setUbahStatus] = useState(null);
   const [sukses, setSukses] = useState("");
-  const jumlahMenu = (id) => menu.filter((m) => m.kategoriId === id).length;
+
+  // Muat kategori & menu dari backend
+  async function muatData() {
+    try {
+      const [k, m] = await Promise.all([getCategoriesAdmin(), getMenusAdmin()]);
+      setKategori(Array.isArray(k) ? k : []);
+      setMenu(Array.isArray(m) ? m : []);
+      setError("");
+    } catch (e) {
+      console.error(e);
+      setError("Gagal memuat kategori & menu.");
+    }
+  }
+  useEffect(() => {
+    // defer agar setState tidak dipanggil sinkron di body effect
+    const t = setTimeout(muatData, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const jumlahMenu = (id) => menu.filter((m) => m.categoryId === id).length;
   const detail = kategori.find((k) => k.id === detailId);
   const chipAktif = chip && kategori.some((k) => k.id === chip) ? chip : kategori[0]?.id;
   const q = cari.toLowerCase();
+
+  // Aksi hapus kategori dari backend lalu muat ulang
+  async function prosesHapusKategori(id) {
+    try {
+      await deleteCategory(id);
+      await muatData();
+      setSukses("Kategori Berhasil Dihapus!");
+    } catch (e) {
+      console.error(e);
+      setError("Gagal menghapus kategori.");
+    }
+    setHapusKategori(null);
+    setDetailId(null);
+  }
+  // Aksi hapus menu dari backend lalu muat ulang
+  async function prosesHapusMenu(id) {
+    try {
+      await deleteMenu(id);
+      await muatData();
+      setSukses("Menu Berhasil Dihapus!");
+    } catch (e) {
+      console.error(e);
+      setError("Gagal menghapus menu.");
+    }
+    setHapusMenu(null);
+  }
+  /* Ubah status menu: backend activate hanya men-set aktif,
+     menonaktifkan lewat deleteMenu (backend menonaktifkan bila punya riwayat order) */
+  async function prosesUbahStatus(m) {
+    try {
+      if (m.isActive) await deleteMenu(m.id);
+      else await activateMenu(m.id);
+      await muatData();
+    } catch (e) {
+      console.error(e);
+      setError("Gagal mengubah status menu.");
+    }
+    setUbahStatus(null);
+  }
+
   const modals = (
     <>
       <KategoriFormModal
         open={formKategori.open}
         data={formKategori.data}
         onClose={() => setFormKategori({ open: false })}
-        onSaved={(p) => {
+        onSaved={async (p) => {
           setFormKategori({ open: false });
           setSukses(p);
+          await muatData();
         }}
       />
       <MenuFormModal
@@ -69,9 +136,10 @@ export default function MenuPage() {
         data={formMenu.data}
         defaultKategori={formMenu.kategoriId}
         onClose={() => setFormMenu({ open: false })}
-        onSaved={(p) => {
+        onSaved={async (p) => {
           setFormMenu({ open: false });
           setSukses(p);
+          await muatData();
         }}
       />
       <ConfirmDialog
@@ -81,10 +149,7 @@ export default function MenuPage() {
         confirmText="Hapus Kategori"
         onCancel={() => setHapusKategori(null)}
         onConfirm={() => {
-          if (hapusKategori) store.hapusKategori(hapusKategori.id);
-          setHapusKategori(null);
-          setDetailId(null);
-          setSukses("Kategori Berhasil Dihapus!");
+          if (hapusKategori) prosesHapusKategori(hapusKategori.id);
         }}
       />
       <ConfirmDialog
@@ -94,9 +159,7 @@ export default function MenuPage() {
         confirmText="Hapus Menu"
         onCancel={() => setHapusMenu(null)}
         onConfirm={() => {
-          if (hapusMenu) store.hapusMenu(hapusMenu.id);
-          setHapusMenu(null);
-          setSukses("Menu Berhasil Dihapus!");
+          if (hapusMenu) prosesHapusMenu(hapusMenu.id);
         }}
       />
       <ConfirmDialog
@@ -106,8 +169,7 @@ export default function MenuPage() {
         confirmText="Ya"
         onCancel={() => setUbahStatus(null)}
         onConfirm={() => {
-          if (ubahStatus) store.ubahMenu(ubahStatus.id, { aktif: !ubahStatus.aktif });
-          setUbahStatus(null);
+          if (ubahStatus) prosesUbahStatus(ubahStatus);
         }}
       />
       <SuccessPopup open={!!sukses} text={sukses} onDone={() => setSukses("")} />
@@ -115,7 +177,7 @@ export default function MenuPage() {
   );
   /* ================= Halaman detail kategori ================= */
   if (detail) {
-    const isi = menu.filter((m) => m.kategoriId === detail.id);
+    const isi = menu.filter((m) => m.categoryId === detail.id);
     return (
       <main className="min-h-dvh bg-brand">
         <div className="h-3" />
@@ -124,13 +186,13 @@ export default function MenuPage() {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-white">
               <ArrowLeft className="h-4 w-4" strokeWidth={2.8} />
             </span>
-            {detail.nama}
+            {detail.name}
           </button>
 
           <div className="mt-4 flex items-end gap-3">
-            <FoodImage src={detail.gambar} alt={detail.nama} className="h-[74px] w-[74px] rounded-lg" />
+            <FoodImage src={detail.coverImage} alt={detail.name} className="h-[74px] w-[74px] rounded-lg" />
             <div className="flex-1 self-start pt-1">
-              <p className="text-[13px] font-bold">{detail.nama}</p>
+              <p className="text-[13px] font-bold">{detail.name}</p>
               <p className="text-[10px] text-teks-muda">{isi.length} Menu</p>
             </div>
             <AksiIkon
@@ -143,14 +205,13 @@ export default function MenuPage() {
             {isi.map((m) => (
               <div key={m.id} className="flex items-center gap-3 rounded-lg border-2 border-garis p-2">
                 <FoodImage
-                  src={m.gambar}
-                  alt={m.nama}
-                  minuman={m.kategoriId === "minuman"}
+                  src={m.coverImage}
+                  alt={m.title}
                   className="h-10 w-10 rounded-md"
                 />
                 <div className="flex-1">
-                  <p className="text-[11px] font-bold">{m.nama}</p>
-                  <p className="text-[9px] text-teks-muda">{rupiah(m.harga)}</p>
+                  <p className="text-[11px] font-bold">{m.title}</p>
+                  <p className="text-[9px] text-teks-muda">{rupiah(m.price)}</p>
                 </div>
               </div>
             ))}
@@ -168,9 +229,9 @@ export default function MenuPage() {
     );
   }
   /* ================= Halaman utama Kelola Menu ================= */
-  const daftarKategori = kategori.filter((k) => k.nama.toLowerCase().includes(q));
+  const daftarKategori = kategori.filter((k) => k.name.toLowerCase().includes(q));
   const kategoriChip = kategori.find((k) => k.id === chipAktif);
-  const daftarMenu = menu.filter((m) => (q ? m.nama.toLowerCase().includes(q) : m.kategoriId === chipAktif));
+  const daftarMenu = menu.filter((m) => (q ? m.title.toLowerCase().includes(q) : m.categoryId === chipAktif));
   return (
     <main className="min-h-dvh">
       <PageHeader
@@ -181,6 +242,10 @@ export default function MenuPage() {
         searchPlaceholder="Cari"
       >
         <div className="px-5">
+          {error && (
+            <p className="mt-2 rounded-md bg-merah-soft px-3 py-1.5 text-[10px] font-semibold text-merah">{error}</p>
+          )}
+
           {/* Tab Kategori / Menu (latar oranye bergeser halus) */}
           <div className="relative -mt-2 grid grid-cols-2 rounded-lg border-2 border-garis p-0.5">
             <span
@@ -212,13 +277,12 @@ export default function MenuPage() {
                     className="press flex w-full items-center gap-3 rounded-lg border-2 border-garis p-2 text-left hover:border-brand/60"
                   >
                     <FoodImage
-                      src={k.gambar}
-                      alt={k.nama}
-                      minuman={k.id === "minuman"}
+                      src={k.coverImage}
+                      alt={k.name}
                       className="h-10 w-10 shrink-0 rounded-md"
                     />
                     <div className="flex-1">
-                      <p className="text-[11px] font-bold">{k.nama}</p>
+                      <p className="text-[11px] font-bold">{k.name}</p>
                       <p className="text-[8.5px] text-teks-muda">{jumlahMenu(k.id)} Menu</p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-gray-500" />
@@ -239,20 +303,19 @@ export default function MenuPage() {
                 {kategori.map((k) => (
                   <button key={k.id} onClick={() => setChip(k.id)} className="w-[46px] shrink-0 text-center">
                     <FoodImage
-                      src={k.gambar}
-                      alt={k.nama}
-                      minuman={k.id === "minuman"}
+                      src={k.coverImage}
+                      alt={k.name}
                       className={cn(
                         "h-[46px] w-[46px] rounded-md border-2 transition-all duration-200",
                         chipAktif === k.id ? "border-brand" : "border-garis",
                       )}
                     />
-                    <span className="mt-0.5 block text-[7.5px] leading-tight">{k.nama}</span>
+                    <span className="mt-0.5 block text-[7.5px] leading-tight">{k.name}</span>
                   </button>
                 ))}
               </div>
 
-              <h2 className="mt-2 text-[12px] font-bold">{q ? "Hasil Pencarian" : kategoriChip?.nama}</h2>
+              <h2 className="mt-2 text-[12px] font-bold">{q ? "Hasil Pencarian" : kategoriChip?.name}</h2>
               <div className="stagger mt-2 space-y-2.5" key={chipAktif + cari}>
                 {daftarMenu.map((m) => (
                   <div
@@ -262,18 +325,17 @@ export default function MenuPage() {
                     title="Klik untuk mengubah status aktif/nonaktif"
                   >
                     <FoodImage
-                      src={m.gambar}
-                      alt={m.nama}
-                      minuman={m.kategoriId === "minuman"}
-                      className={cn("h-10 w-10 shrink-0 rounded-md", !m.aktif && "opacity-70 grayscale")}
+                      src={m.coverImage}
+                      alt={m.title}
+                      className={cn("h-10 w-10 shrink-0 rounded-md", !m.isActive && "opacity-70 grayscale")}
                     />
                     <div className="flex-1">
-                      <p className="text-[11px] font-bold">{m.nama}</p>
-                      <p className="text-[9px] text-teks-muda">{rupiah(m.harga)}</p>
+                      <p className="text-[11px] font-bold">{m.title}</p>
+                      <p className="text-[9px] text-teks-muda">{rupiah(m.price)}</p>
                     </div>
                     {/* posisi kanan-bawah kartu, sesuai Figma */}
                     <div className="self-end">
-                      {m.aktif ? (
+                      {m.isActive ? (
                         <AksiIkon onEdit={() => setFormMenu({ open: true, data: m })} onHapus={() => setHapusMenu(m)} />
                       ) : (
                         <span className="rounded-full bg-[#9a9a9a] px-3 py-0.5 text-[8.5px] font-semibold text-white">

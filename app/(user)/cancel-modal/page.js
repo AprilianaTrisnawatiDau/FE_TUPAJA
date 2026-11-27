@@ -3,14 +3,27 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getOrder, updateOrder } from "../../../services/orderStorage";
+import { cancelOrder } from "@/services/customerService";
 import styles from "./cancel-modal.module.css";
 
+// Alasan di UI beserta mapping ke enum alasan backend
 const alasanPembatalan = [
-  "Salah memilih menu",
-  "Ingin mengubah pesanan",
-  "Waktu tunggu terlalu lama",
-  "Kesalahan pembayaran",
+  {
+    label: "Salah memilih menu",
+    enum: "Salah_memilih_menu",
+  },
+  {
+    label: "Ingin mengubah pesanan",
+    enum: "Ingin_mengubah_menu",
+  },
+  {
+    label: "Waktu tunggu terlalu lama",
+    enum: "Waktu_tunggu_terlalu_lama",
+  },
+  {
+    label: "Kesalahan pembayaran",
+    enum: "Kesalahan_pembayaran",
+  },
 ];
 
 function CancelModalContent() {
@@ -21,50 +34,38 @@ function CancelModalContent() {
 
   const [alasan, setAlasan] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function handleTutup() {
     router.push("/tracking");
   }
 
-  function handleKonfirmasi() {
+  async function handleKonfirmasi() {
     if (!alasan) {
       setError("Silakan pilih alasan pembatalan terlebih dahulu!");
       return;
     }
 
-    const pesanan = orderId ? getOrder(orderId) : null;
-
-    if (!pesanan) {
+    if (!orderId) {
       setError("Pesanan tidak ditemukan.");
       return;
     }
 
-    if (pesanan.status !== "Menunggu") {
-      setError("Pesanan sudah diproses dan tidak dapat dibatalkan.");
-      return;
+    setSubmitting(true);
+    setError("");
+
+    try {
+      // Kirim pembatalan ke backend dengan enum alasan
+      await cancelOrder(orderId, alasan);
+
+      router.push(
+        `/rincian-pembatalan?orderId=${encodeURIComponent(orderId)}`
+      );
+    } catch (err) {
+      setError(err.message || "Gagal membatalkan pesanan.");
+    } finally {
+      setSubmitting(false);
     }
-
-    const dataPembatalan = {
-      ...pesanan,
-      status: "Dibatalkan",
-      alasanPembatalan: alasan,
-      waktuPembatalan: Date.now(),
-    };
-
-    updateOrder(orderId, {
-      status: "Dibatalkan",
-      alasanPembatalan: alasan,
-      waktuPembatalan: Date.now(),
-    });
-
-    localStorage.setItem(
-      "warungTupaja_pesanan_dibatalkan",
-      JSON.stringify(dataPembatalan)
-    );
-
-    router.push(
-      `/rincian-pembatalan?orderId=${encodeURIComponent(orderId)}`
-    );
   }
 
   return (
@@ -123,20 +124,20 @@ function CancelModalContent() {
 
               <div className={styles.radioGroup}>
                 {alasanPembatalan.map((item) => (
-                  <label className={styles.radioItem} key={item}>
+                  <label className={styles.radioItem} key={item.enum}>
                     <input
                       type="radio"
                       name="alasan"
-                      value={item}
-                      checked={alasan === item}
+                      value={item.enum}
+                      checked={alasan === item.enum}
                       onChange={() => {
-                        setAlasan(item);
+                        setAlasan(item.enum);
                         setError("");
                       }}
                     />
 
                     <span className={styles.radioCircle}></span>
-                    <span>{item}</span>
+                    <span>{item.label}</span>
                   </label>
                 ))}
               </div>
@@ -149,8 +150,9 @@ function CancelModalContent() {
                 type="button"
                 className={styles.btnKonfirmasi}
                 onClick={handleKonfirmasi}
+                disabled={submitting}
               >
-                Konfirmasi
+                {submitting ? "Membatalkan..." : "Konfirmasi"}
               </button>
             </div>
           </div>

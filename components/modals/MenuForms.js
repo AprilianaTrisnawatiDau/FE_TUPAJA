@@ -4,7 +4,13 @@ import Button from "@/components/ui/Button";
 import { Input, Label, inputCls } from "@/components/ui/Field";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Modal } from "@/components/ui/Modal";
-import { createCategoryForm, createMenuForm, updateCategoryForm, updateMenuForm } from "@/services/adminService";
+import {
+  createCategoryForm,
+  createMenuForm,
+  getCategoriesAdmin,
+  updateCategoryForm,
+  updateMenuForm,
+} from "@/services/adminService";
 /* ===== Tambah / Edit Kategori ===== */
 export function KategoriFormModal({ open, data, onClose, onSaved }) {
   return (
@@ -80,9 +86,13 @@ function MenuForm({ data, defaultKategori, onSaved }) {
   useEffect(() => {
     async function muat() {
       try {
-        setKategori(await getCategoriesAdmin());
+        const daftar = (await getCategoriesAdmin()) || [];
+        setKategori(daftar);
+        // belum ada pilihan -> pilih kategori pertama otomatis
+        setKategoriId((lama) => lama || daftar[0]?.id || "");
       } catch (e) {
         console.error(e);
+        setError("Gagal memuat kategori: " + (e.message || "periksa koneksi ke server"));
       }
     }
     muat();
@@ -121,6 +131,9 @@ function MenuForm({ data, defaultKategori, onSaved }) {
         <div>
           <Label>Kategori Menu</Label>
           <select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)} className={inputCls}>
+            <option value="" disabled>
+              {kategori.length ? "Pilih kategori" : "Belum ada kategori, tambahkan dulu"}
+            </option>
             {kategori.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.name}

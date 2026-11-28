@@ -24,6 +24,7 @@ export default function StokPage() {
   const [edit, setEdit] = useState(null);
   const [jumlah, setJumlah] = useState("0");
   const [sukses, setSukses] = useState(false);
+  const [sudahDimuat, setSudahDimuat] = useState(false);
 
   // Muat data stok dari backend
   async function muatStok() {
@@ -34,6 +35,8 @@ export default function StokPage() {
     } catch (e) {
       console.error(e);
       setError("Gagal memuat data stok.");
+    } finally {
+      setSudahDimuat(true);
     }
   }
   useEffect(() => {
@@ -115,7 +118,7 @@ export default function StokPage() {
           ))}
           {!daftar.length && (
             <p className="py-8 text-center text-[11px] text-teks-muda">
-              {stokList.length ? "Menu tidak ditemukan." : "Memuat..."}
+              {!sudahDimuat ? "Memuat..." : stokList.length ? "Menu tidak ditemukan." : "Belum ada menu. Tambahkan menu dulu di halaman Menu."}
             </p>
           )}
         </div>

@@ -243,6 +243,7 @@ function KartuPesanan({ p, onDetail, onValidasi, onBatal, onUbahStatus, onRefund
 
 export default function PesananPage() {
   const [pesanan, setPesanan] = useState([]);
+  const [sudahDimuat, setSudahDimuat] = useState(false);
   const [cari, setCari] = useState("");
   const [batasTampil, setBatasTampil] = useState(0);
   const [detail, setDetail] = useState(null);
@@ -262,6 +263,8 @@ export default function PesananPage() {
     } catch (e) {
       console.error(e);
       setError("Gagal memuat pesanan.");
+    } finally {
+      setSudahDimuat(true);
     }
   }
   useEffect(() => {
@@ -381,7 +384,7 @@ export default function PesananPage() {
             )}
             {!daftar.length && (
               <p className="py-8 text-center text-[11px] text-teks-muda">
-                {pesanan.length ? "Pesanan tidak ditemukan." : "Memuat..."}
+                {!sudahDimuat ? "Memuat..." : pesanan.length ? "Pesanan tidak ditemukan." : "Belum ada pesanan."}
               </p>
             )}
           </div>

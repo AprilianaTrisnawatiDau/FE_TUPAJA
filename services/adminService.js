@@ -1,4 +1,7 @@
 import { apiFetch, setToken } from "./api";
+import { rapikanPesanan } from "./customerService";
+
+const rapikanSemua = (d) => (Array.isArray(d) ? d.map(rapikanPesanan) : rapikanPesanan(d));
 
 /* ===== AUTH ADMIN ===== */
 export async function loginAdmin(username, password) {
@@ -126,7 +129,7 @@ export async function updateStockAdmin(menuId, jumlahStok) {
 /* ===== PESANAN (ADMIN) ===== */
 export async function getOrdersAdmin() {
   const result = await apiFetch("/admin/orders");
-  return result.data;
+  return rapikanSemua(result.data);
 }
 
 export async function updateOrderStatusAdmin(id, status) {

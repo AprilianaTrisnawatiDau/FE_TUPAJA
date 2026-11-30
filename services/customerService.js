@@ -70,20 +70,40 @@ export async function getStoreStatus() {
   return result.data.isOpen;
 }
 
+
+/* BE kadang mengirim nama field huruf kecil (paymentmethod, ordertype).
+   Samakan supaya halaman cukup membaca paymentMethod & orderType. */
+export function rapikanPesanan(o) {
+  if (!o || typeof o !== "object") return o;
+  return {
+    ...o,
+    paymentMethod: o.paymentMethod ?? o.paymentmethod,
+    orderType: o.orderType ?? o.ordertype,
+  };
+}
+const rapikanSemua = (d) => (Array.isArray(d) ? d.map(rapikanPesanan) : rapikanPesanan(d));
+
 /* ===== PESANAN PELANGGAN ===== */
 export async function createOrder(payload) {
   // payload: { customerName, note, paymentMethod: "QRIS"|"CASH", orderType: "Makan_Ditempat"|"Dibungkus", items: [{menuId, quantity}] }
+  // Kirim juga versi huruf kecil (paymentmethod, ordertype) karena validator BE
+  // di server ada yang memakai nama field huruf kecil.
+  const body = {
+    ...payload,
+    paymentmethod: payload.paymentMethod,
+    ordertype: payload.orderType,
+  };
   const result = await apiFetch("/orders", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
   });
   if (!result.status) throw new Error(result.message || "Gagal membuat pesanan");
-  return result.data;
+  return rapikanPesanan(result.data);
 }
 
 export async function getOrders() {
   const result = await apiFetch("/orders");
-  return result.data;
+  return rapikanSemua(result.data);
 }
 
 export async function cancelOrder(id, reason) {

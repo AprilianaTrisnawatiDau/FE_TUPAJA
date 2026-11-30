@@ -95,8 +95,15 @@ export function rapikanPesanan(o) {
     paymentStatus,
     orderType: o.orderType ?? o.ordertype,
     createdAt: o.createdAt ?? o.createAt ?? o.created_at,
+    // BE mengirim angka sebagai teks ("12000") -> ubah ke angka supaya bisa dijumlahkan
+    total: o.total != null ? Number(o.total) : o.total,
     items: Array.isArray(o.items)
-      ? o.items.map((it) => ({ ...it, category: it.category?.name ?? it.category }))
+      ? o.items.map((it) => ({
+          ...it,
+          category: it.category?.name ?? it.category,
+          price: it.price != null ? Number(it.price) : it.price,
+          subtotal: it.subtotal != null ? Number(it.subtotal) : it.subtotal,
+        }))
       : o.items,
   };
 }

@@ -79,7 +79,7 @@ function keModal(o) {
       menuId: it.menuId,
       nama: it.title,
       jumlah: it.quantity,
-      harga: it.subtotal, // agar total = jumlah subtotal
+      harga: Number(it.subtotal) || 0, // agar total = jumlah subtotal
       kategori: it.category ?? "-",
       catatan: "",
     })),

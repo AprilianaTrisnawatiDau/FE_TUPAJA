@@ -42,7 +42,7 @@ export default function StrukThermal({ pesanan }) {
   if (!pesanan || typeof document === "undefined") return null;
   const p = pesanan;
   const items = p.items ?? [];
-  const total = p.total ?? items.reduce((s, i) => s + (i.harga || 0), 0);
+  const total = Number(p.total ?? items.reduce((s, i) => s + (Number(i.harga) || 0), 0));
   const meja = p.meja != null && p.meja !== "" ? pad2(p.meja) : "-";
 
   return createPortal(

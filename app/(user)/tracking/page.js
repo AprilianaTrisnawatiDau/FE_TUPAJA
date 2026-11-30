@@ -270,7 +270,7 @@ export default function TrackingPage() {
                         {order.status === "Menunggu_pembayaran" &&
                           metodeBayar(order) === "CASH" && (
                             <p className={styles.infoKasir}>
-                              Bayar di kasir. Untuk membatalkan pesanan tunai, hubungi kasir.
+                              Silakan beritahu ke kasir untuk membayar. Untuk membatalkan pesanan tunai, beritahu ke kasir.
                             </p>
                           )}
                         {order.status === "Menunggu" && (

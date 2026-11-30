@@ -66,7 +66,12 @@ export async function updateStoreStatusAdmin(isOpen) {
     // kirim dua versi nama field (validator BE ada yang memakai huruf kecil)
     body: JSON.stringify({ isOpen, isopen: isOpen }),
   });
-  if (!result.status) throw new Error(result.message || "Gagal mengubah status warung");
+  // Anggap berhasil kecuali BE jelas menyatakan gagal.
+  // (Pesan "Warung berhasil ditutup/dibuka" tetap dianggap berhasil walau format balasannya beda.)
+  const gagal =
+    (result.status === false || result.success === false || result.error) &&
+    !/berhasil/i.test(result.message || "");
+  if (gagal) throw new Error(result.message || "Gagal mengubah status warung");
   const hasil = bacaBuka(result.data);
   return hasil ?? isOpen;
 }

@@ -1,7 +1,8 @@
 
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import styles from "./rincian-pembatalan.module.css";
@@ -22,6 +23,13 @@ function RincianPembatalanContent() {
     return dariOrder || bacaStorage("warungTupaja_pesanan_dibatalkan", null);
   });
 
+  const router = useRouter();
+  // setelah 4 detik kembali otomatis ke halaman menu
+  useEffect(() => {
+    const t = setTimeout(() => router.replace("/home"), 4000);
+    return () => clearTimeout(t);
+  }, [router]);
+
   const items = Array.isArray(pesanan?.items)
     ? pesanan.items
     : [];
@@ -37,7 +45,7 @@ function RincianPembatalanContent() {
 
             <header className={styles.pageHeader}>
               <Link
-                href="/tracking"
+                href="/home"
                 className={styles.btnBack}
                 aria-label="Kembali"
               >

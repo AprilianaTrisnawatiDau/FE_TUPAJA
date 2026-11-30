@@ -753,3 +753,12 @@
   font-size: 14px;
   text-decoration: none;
 }
+
+.infoKasir {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #8a5a00;
+  background: #fff4dc;
+  border-radius: 8px;
+  padding: 6px 10px;
+}

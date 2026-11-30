@@ -107,11 +107,11 @@ body {
 
 /* ===== Cetak struk: hanya area .print-area yang dicetak ===== */
 @media print {
-  body:not(.mencetak-laporan) * {
+  body:not(.mencetak-laporan):not(.mencetak-struk) * {
     visibility: hidden;
   }
-  body:not(.mencetak-laporan) .print-area,
-  body:not(.mencetak-laporan) .print-area * {
+  body:not(.mencetak-laporan):not(.mencetak-struk) .print-area,
+  body:not(.mencetak-laporan):not(.mencetak-struk) .print-area * {
     visibility: visible;
   }
   .print-area {
@@ -318,4 +318,77 @@ body {
   color: #999;
   border-top: 1px solid #eee;
   padding-top: 2mm;
+}
+
+/* ===== Struk printer thermal 58 mm ===== */
+/* di layar disembunyikan di luar layar (tetap bisa diukur tingginya) */
+.struk-thermal {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media print {
+  body.mencetak-struk {
+    background: #fff !important;
+    margin: 0 !important;
+  }
+  /* sembunyikan semua kecuali struk (aplikasi, modal, dll) */
+  body.mencetak-struk > *:not(.struk-thermal) {
+    display: none !important;
+  }
+  body.mencetak-struk .struk-thermal {
+    display: block;
+    position: static;
+    visibility: visible;
+  }
+}
+.struk-thermal {
+  width: 48mm;
+  margin: 0 auto;
+  padding: 2mm 0 0;
+  box-sizing: border-box;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #000;
+  background: #fff;
+}
+.struk-thermal * {
+  color: #000 !important;
+}
+.struk-thermal p {
+  margin: 0;
+  word-break: break-word;
+}
+.st-tengah {
+  text-align: center;
+}
+.st-nama {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.st-garis {
+  border-top: 1px dashed #000;
+  margin: 1.5mm 0;
+}
+.st-baris {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+}
+.st-baris span:last-child {
+  text-align: right;
+}
+.st-tebal {
+  font-weight: 800;
+}
+.st-baris.st-tebal {
+  font-size: 13px;
+}
+.st-item {
+  margin-bottom: 1mm;
 }

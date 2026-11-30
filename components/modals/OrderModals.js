@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { INFO_WARUNG } from "@/lib/data";
 import { pad2, rupiah } from "@/lib/format";
 import { totalPesanan, useStore } from "@/lib/store";
+import StrukThermal from "@/components/StrukThermal";
 function Baris({ kiri, kanan, bold }) {
   return (
     <div className={`flex justify-between text-[10.5px] ${bold ? "font-bold" : ""}`}>
@@ -84,11 +85,23 @@ export function DetailPesananModal({ pesanan, onClose, onCetak }) {
 }
 /* ===== Modal Struk Pesanan (otomatis membuka dialog print) ===== */
 export function StrukModal({ pesanan, onClose }) {
+  // Saat dicetak, yang keluar adalah struk thermal 58 mm (bukan tampilan modal)
   useEffect(() => {
     if (!pesanan) return;
+    document.body.classList.add("mencetak-struk");
+    const selesai = () => document.body.classList.remove("mencetak-struk");
+    window.addEventListener("afterprint", selesai);
     const t = setTimeout(() => window.print(), 500);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", selesai);
+      selesai();
+    };
   }, [pesanan]);
+  function cetakUlang() {
+    document.body.classList.add("mencetak-struk");
+    window.print();
+  }
   if (!pesanan) return null;
   const p = pesanan;
   return (
@@ -133,6 +146,12 @@ export function StrukModal({ pesanan, onClose }) {
       <p className="px-6 py-3 text-center text-[8.5px] leading-snug">
         Terima kasih telah berbelanja, kami menerima setiap kritik dan saran bisa langsung disampaikan ke penjual
       </p>
+      <div className="no-print px-3.5 pb-3">
+        <Button className="w-full py-1.5 text-[11px]" onClick={cetakUlang}>
+          <Printer className="h-4 w-4" /> Cetak Lagi
+        </Button>
+      </div>
+      <StrukThermal pesanan={p} />
     </Modal>
   );
 }

@@ -70,6 +70,12 @@ function CheckoutContent() {
 
       
       localStorage.setItem("warungTupaja_lastOrder", JSON.stringify({ id: data.id, queue: data.queue, total: data.total }));
+      // catat metode bayar tiap pesanan (dipakai halaman Detail Pesanan untuk tombol batal)
+      try {
+        const metode = JSON.parse(localStorage.getItem("warungTupaja_metodeBayar") || "{}");
+        metode[data.id] = metodePembayaran === "QRIS" ? "QRIS" : "CASH";
+        localStorage.setItem("warungTupaja_metodeBayar", JSON.stringify(metode));
+      } catch {}
       if (data.payment) {
         localStorage.setItem(
           "warungTupaja_lastPayment",

@@ -52,12 +52,14 @@ export default function SalesChart({ periode, data: overview }) {
   // hari yang belum lewat tetap tampil di sumbu, tapi garisnya berhenti di hari ini
   const harian = (overview ?? []).map((d) => ({
     label: d.label,
-    nilai: d.date && d.date > hariIni ? null : Number(d.total) || 0,
+    nilai: d.kosong || (d.date && d.date > hariIni) ? null : Number(d.total) || 0,
   }));
   // data sebulan digabung per beberapa hari supaya titiknya ±8 (rapi seperti desain)
+  // per jam (filter Hari) tidak digabung; per hari (Bulan) digabung
+  const perJam = periode === "Hari";
   const per = Math.ceil(harian.length / 8);
   const data =
-    harian.length > 10
+    harian.length > 10 && !perJam
       ? Array.from({ length: Math.ceil(harian.length / per) }, (_, i) => {
           const isi = harian.slice(i * per, i * per + per).filter((d) => d.nilai !== null);
           return {
@@ -67,7 +69,7 @@ export default function SalesChart({ periode, data: overview }) {
         })
       : harian;
   // grafik bulan: bagian yang belum terjadi tidak ditampilkan supaya garis memenuhi grafik
-  if (harian.length > 10) while (data.length > 1 && data[data.length - 1].nilai === null) data.pop();
+  if (harian.length > 10 && !perJam) while (data.length > 1 && data[data.length - 1].nilai === null) data.pop();
   const jumlah = data.filter((d) => d.nilai !== null).length; // titik yang sudah ada nilainya
   const [lebar, setLebar] = useState(300);
   const terakhir = jumlah - 1;

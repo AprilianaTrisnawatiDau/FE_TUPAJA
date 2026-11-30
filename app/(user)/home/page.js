@@ -79,8 +79,8 @@ function HomeContent({ showClosedInitially = false }) {
 
     (async () => {
       try {
-        // qrToken default seeder "TB-1", kecuali ada ?qr= / ?meja= di URL
-        await ensureCustomerSession("TB-1");
+        // token meja diambil dari ?qr= (QR code di meja) atau yang terakhir dipakai
+        await ensureCustomerSession();
         const data = await getCustomerMenu();
         if (dibatalkan) return;
 

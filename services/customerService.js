@@ -1,8 +1,7 @@
 import { apiFetch, getCustomerSession, setCustomerSession } from "./api";
 
 /* ===== SESSION PELANGGAN (QR) ===== */
-/* qrToken default dari seeder: "TB-1", "TB-2", dst.
-   Di produksi qrToken datang dari QR meja (?qr=TB-1 atau ?table=1). */
+/* qrToken datang dari QR code di meja: alamat /?qrToken=<token meja> */
 export async function createCustomerSession(qrToken) {
   const result = await apiFetch(
     `/sessions?qrToken=${encodeURIComponent(qrToken)}`,
@@ -21,9 +20,9 @@ export async function getCurrentSession() {
 /* Pastikan ada session aktif; buat baru jika token lama tidak valid */
 export async function ensureCustomerSession(qrToken) {
   if (typeof window === "undefined") return null;
-  const fromUrl =
-    new URLSearchParams(window.location.search).get("qr") ||
-    new URLSearchParams(window.location.search).get("meja");
+  // QR meja berisi alamat https://tupaja.web.id/?qrToken=<token> (atau ?qr=<token>)
+  const q = new URLSearchParams(window.location.search);
+  const fromUrl = q.get("qrToken") || q.get("qr") || q.get("meja");
   // simpan QR meja terakhir supaya session bisa dibuat ulang untuk meja yang sama
   if (fromUrl) localStorage.setItem("warungTupaja_qr", fromUrl);
   const token = fromUrl || localStorage.getItem("warungTupaja_qr") || qrToken;
@@ -39,8 +38,18 @@ export async function ensureCustomerSession(qrToken) {
     }
   }
 
-  if (!token) throw new Error("QR token meja tidak ditemukan");
-  const session = await createCustomerSession(token);
+  if (!token) throw new Error("Silakan scan QR code yang ada di meja untuk mulai memesan.");
+  let session;
+  try {
+    session = await createCustomerSession(token);
+  } catch (e) {
+    // QR lama / salah -> lupakan, supaya pelanggan diminta scan ulang
+    localStorage.removeItem("warungTupaja_qr");
+    if (/qr token/i.test(e.message || "")) {
+      throw new Error("QR meja tidak dikenali. Silakan scan ulang QR code di meja.");
+    }
+    throw e;
+  }
   setCustomerSession(session.sessionToken || session.id);
   return session;
 }

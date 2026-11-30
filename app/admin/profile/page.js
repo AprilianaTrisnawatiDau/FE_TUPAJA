@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, CircleCheck, CircleUserRound, LogOut } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, CircleUserRound, LogOut, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -102,6 +102,18 @@ export default function ProfilePage() {
         </section>
 
         <hr className="border-t-[6px] border-gray-100" />
+
+        <section className="px-6 pt-4">
+          <Link
+            href="/admin/meja"
+            className="flex items-center justify-between rounded-lg border-2 border-garis px-3 py-2.5 text-[12px] font-bold"
+          >
+            <span className="flex items-center gap-2">
+              <QrCode className="h-4 w-4" /> Kelola Meja & QR Code
+            </span>
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+        </section>
 
         <section className="px-6 pt-6">
           <Button variant="merah" className="w-full py-2.5" onClick={() => setLogout(true)}>

@@ -12,7 +12,13 @@ import Button from "@/components/ui/Button";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import FoodImage from "@/components/ui/FoodImage";
 import { Modal } from "@/components/ui/Modal";
-import { getCategoriesAdmin, getDashboard, getStoreStatusAdmin, updateStoreStatusAdmin } from "@/services/adminService";
+import {
+  getCategoriesAdmin,
+  getDashboard,
+  getOrdersAdmin,
+  getStoreStatusAdmin,
+  updateStoreStatusAdmin,
+} from "@/services/adminService";
 import { pad2, rupiah } from "@/lib/format";
 
 /* Filter dropdown ("Hari"|"Minggu"|"Bulan") -> period backend */
@@ -31,6 +37,25 @@ const fmtTanggal = (d) =>
   new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 const fmtJam = (d) =>
   new Date(d).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+/* Filter "Hari": penjualan hari ini per jam (08.00 - 22.00) dari daftar pesanan.
+   Dihitung sama seperti BE: pesanan tidak batal & pembayaran berhasil. */
+function grafikPerJam(pesanan) {
+  const hariIni = new Date().toDateString();
+  const jamSekarang = new Date().getHours();
+  const total = {};
+  (pesanan || []).forEach((o) => {
+    const t = new Date(o.createdAt);
+    if (t.toDateString() !== hariIni || o.status === "Batal" || o.paymentStatus !== "Berhasil") return;
+    total[t.getHours()] = (total[t.getHours()] || 0) + Number(o.total || 0);
+  });
+  const mulai = Math.min(8, ...Object.keys(total).map(Number));
+  const akhir = Math.max(22, ...Object.keys(total).map(Number));
+  return Array.from({ length: akhir - mulai + 1 }, (_, i) => {
+    const jam = mulai + i;
+    return { label: String(jam).padStart(2, "0"), total: total[jam] || 0, kosong: jam > jamSekarang };
+  });
+}
 
 /* Ubah pesanan backend menjadi bentuk yang dipahami DetailPesananModal / StrukModal */
 function keModal(o) {
@@ -66,6 +91,7 @@ export default function DashboardPage() {
   const [idMinuman, setIdMinuman] = useState([]);
   const [modalTutup, setModalTutup] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [grafikJam, setGrafikJam] = useState([]);
   const [struk, setStruk] = useState(null);
 
   // Cek token, redirect ke /login jika tidak ada
@@ -78,12 +104,14 @@ export default function DashboardPage() {
     let batal = false;
     async function muat() {
       try {
-        const [d, status, kategori] = await Promise.all([
+        const [d, status, kategori, semuaPesanan] = await Promise.all([
           getDashboard(mapPeriode[periode] ?? "month"),
           getStoreStatusAdmin(),
           getCategoriesAdmin().catch(() => []),
+          periode === "Hari" ? getOrdersAdmin().catch(() => []) : Promise.resolve([]),
         ]);
         if (batal) return;
+        if (periode === "Hari") setGrafikJam(grafikPerJam(semuaPesanan));
         // id kategori minuman, agar Best Seller hanya berisi makanan
         setIdMinuman((kategori || []).filter((k) => /minum/i.test(k.name)).map((k) => k.id));
         setDashboard(d);
@@ -118,7 +146,7 @@ export default function DashboardPage() {
     .filter((m) => !idMinuman.includes(m.categoryId))
     .slice(0, 3);
   const terbaru = (dashboard?.newestOrder ?? []).filter((p) => p.status !== "Batal").slice(0, 4);
-  const grafik = dashboard?.graphic?.salesOverview ?? [];
+  const grafik = periode === "Hari" ? grafikJam : (dashboard?.graphic?.salesOverview ?? []);
 
   if (!isClient || !getToken()) {
     // token check di atas sudah redirect, cukup render kosong singkat
@@ -237,7 +265,7 @@ export default function DashboardPage() {
                         <span className={`rounded px-3 py-0.5 text-[8.5px] font-semibold ${st.cls}`}>{st.teks}</span>
                       </div>
                       <button
-                        onClick={() => setDetail(keModal(p))}
+                        onClick={() => router.push(`/admin/pesanan?order=${p.id}`)}
                         className="mt-2 w-full rounded-md border border-garis py-1 text-[9px] text-gray-600 transition hover:border-brand hover:bg-brand-soft hover:text-brand-dark active:scale-[0.98]"
                       >
                         Lihat Detail Pesanan

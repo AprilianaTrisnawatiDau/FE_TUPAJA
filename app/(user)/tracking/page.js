@@ -32,6 +32,16 @@ function catatSelesai(daftar) {
   return catatan;
 }
 
+// metode bayar pesanan: dari BE (bila ada) atau catatan saat checkout
+function metodeBayar(order) {
+  if (order.paymentMethod) return order.paymentMethod;
+  try {
+    return JSON.parse(localStorage.getItem("warungTupaja_metodeBayar") || "{}")[order.id] || "CASH";
+  } catch {
+    return "CASH";
+  }
+}
+
 function formatRupiah(value) {
   return `Rp${Number(value || 0).toLocaleString("id-ID")}`;
 }
@@ -128,6 +138,26 @@ export default function TrackingPage() {
   }, []);
 
   function handleBatalkan(orderId) {
+    // simpan rincian pesanan untuk halaman "Pembatalan Berhasil"
+    const order = pesanan.find((o) => o.id === orderId);
+    if (order) {
+      try {
+        localStorage.setItem(
+          "warungTupaja_pesanan_dibatalkan",
+          JSON.stringify({
+            id: order.id,
+            total: Number(order.total),
+            items: (order.items || []).map((it) => ({
+              id: it.menuId,
+              name: it.title,
+              price: Number(it.price),
+              quantity: it.quantity,
+              image: fotoMenu[it.menuId] || gambarCadangan(it.title),
+            })),
+          })
+        );
+      } catch {}
+    }
     router.push(
       `/cancel-modal?orderId=${encodeURIComponent(orderId)}`
     );
@@ -234,6 +264,15 @@ export default function TrackingPage() {
                           </div>
                         </div>
 
+                        {/* Aturan BE: pelanggan membatalkan pesanan yang SUDAH DIBAYAR (status Menunggu).
+                            Tunai -> refund dikonfirmasi admin, QRIS -> refund otomatis Midtrans.
+                            Tunai yang belum dibayar dibatalkan oleh kasir/admin. */}
+                        {order.status === "Menunggu_pembayaran" &&
+                          metodeBayar(order) === "CASH" && (
+                            <p className={styles.infoKasir}>
+                              Bayar di kasir. Untuk membatalkan pesanan tunai, hubungi kasir.
+                            </p>
+                          )}
                         {order.status === "Menunggu" && (
                           <div className={styles.footerBottomRow}>
                             <button

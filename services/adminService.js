@@ -157,3 +157,16 @@ export async function confirmCashRefund(id) {
   const result = await apiFetch(`/admin/refunds/${id}/confirm`, { method: "PATCH" });
   return result;
 }
+
+// ===== Meja (butuh endpoint /admin/tables di BE) =====
+export async function getTablesAdmin() {
+  const result = await apiFetch("/admin/tables");
+  return Array.isArray(result.data) ? [...result.data].sort((a, b) => a.number - b.number) : [];
+}
+
+export async function createTableAdmin(number) {
+  return apiFetch("/admin/tables", {
+    method: "POST",
+    body: JSON.stringify({ number: Number(number) }),
+  });
+}

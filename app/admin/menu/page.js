@@ -88,7 +88,7 @@ export default function MenuPage() {
       setSukses("Kategori Berhasil Dihapus!");
     } catch (e) {
       console.error(e);
-      setError("Gagal menghapus kategori.");
+      setError(e.message || "Gagal menghapus kategori."); // tampilkan alasan dari BE
     }
     setHapusKategori(null);
     setDetailId(null);
@@ -101,7 +101,7 @@ export default function MenuPage() {
       setSukses("Menu Berhasil Dihapus!");
     } catch (e) {
       console.error(e);
-      setError("Gagal menghapus menu.");
+      setError(e.message || "Gagal menghapus menu.");
     }
     setHapusMenu(null);
   }
@@ -114,7 +114,7 @@ export default function MenuPage() {
       await muatData();
     } catch (e) {
       console.error(e);
-      setError("Gagal mengubah status menu.");
+      setError(e.message || "Gagal mengubah status menu.");
     }
     setUbahStatus(null);
   }
@@ -299,7 +299,7 @@ export default function MenuPage() {
           ) : (
             <>
               {/* Chip kategori bergambar */}
-              <div className="stagger no-scrollbar -mx-5 mt-3 flex gap-2.5 overflow-x-auto px-5 pb-1">
+              <div className="no-scrollbar -mx-5 mt-3 flex items-start gap-2.5 overflow-x-auto overflow-y-hidden px-5 pb-1">
                 {kategori.map((k) => (
                   <button key={k.id} onClick={() => setChip(k.id)} className="w-[46px] shrink-0 text-center">
                     <FoodImage
@@ -310,13 +310,13 @@ export default function MenuPage() {
                         chipAktif === k.id ? "border-brand" : "border-garis",
                       )}
                     />
-                    <span className="mt-0.5 block text-[7.5px] leading-tight">{k.name}</span>
+                    <span className="mt-0.5 line-clamp-2 block h-[18px] text-[7.5px] leading-[9px]">{k.name}</span>
                   </button>
                 ))}
               </div>
 
               <h2 className="mt-2 text-[12px] font-bold">{q ? "Hasil Pencarian" : kategoriChip?.name}</h2>
-              <div className="stagger mt-2 space-y-2.5" key={chipAktif + cari}>
+              <div className="mt-2 space-y-2.5">
                 {daftarMenu.map((m) => (
                   <div
                     key={m.id}

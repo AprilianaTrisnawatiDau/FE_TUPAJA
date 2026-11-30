@@ -29,9 +29,19 @@ const labelStatus = {
 /* Urutan tampil: 0 perlu validasi tunai, 1 Menunggu, 2 Proses, 3 Selesai,
    4 refund diproses, 5 QRIS belum dibayar, 6 dibatalkan */
 const LIMA_BELAS_MENIT = 15 * 60 * 1000;
+
+// samakan nama metode bayar dari BE (paymentMethod / method / huruf kecil) -> "CASH" | "QRIS"
+function metodeBayar(o) {
+  const m = String(
+    o.paymentMethod ?? o.paymentmethod ?? o.payment?.method ?? o.transaction?.method ?? o.method ?? ""
+  ).toUpperCase();
+  if (m.includes("QRIS")) return "QRIS";
+  if (m.includes("CASH") || m.includes("TUNAI")) return "CASH";
+  return m || "-";
+}
 function kelompok(p) {
   if (p.paymentStatus === "Refund_Proses") return 4;
-  if (p.status === "Menunggu_pembayaran") return p.paymentMethod === "CASH" ? 0 : 5;
+  if (p.status === "Menunggu_pembayaran") return p.paymentMethod === "QRIS" ? 5 : 0;
   if (p.status === "Menunggu") return 1;
   if (p.status === "Proses") return 2;
   if (p.status === "Selesai") return 3;
@@ -82,7 +92,7 @@ function KartuPesanan({ p, onDetail, onValidasi, onBatal, onUbahStatus, onRefund
   const total = p.total;
   const belumBayar = p.status === "Menunggu_pembayaran";
   // Validasi manual hanya untuk pembayaran tunai (CASH) yang masih Menunggu
-  const tunaiMenunggu = p.paymentMethod === "CASH" && p.paymentStatus === "Menunggu";
+  const tunaiMenunggu = p.paymentMethod !== "QRIS" && p.paymentStatus === "Menunggu";
   // pelanggan membatalkan setelah bayar: status bisa masih "Menunggu" tapi paymentStatus "Refund_Proses"
   const refundProses = p.paymentStatus === "Refund_Proses";
   const refundSelesai = p.paymentStatus === "Refund_Berhasil";
@@ -129,7 +139,7 @@ function KartuPesanan({ p, onDetail, onValidasi, onBatal, onUbahStatus, onRefund
       {/* Baris status + detail */}
       <div className="mt-1.5 flex items-center justify-between">
         <div className="relative">
-          {belumBayar && p.paymentMethod !== "CASH" && (
+          {belumBayar && p.paymentMethod === "QRIS" && (
         <div className="mt-2 rounded-md bg-abu py-1 text-center text-[9.5px] font-medium text-teks-muda">
           Menunggu pelanggan membayar QRIS
         </div>
@@ -246,6 +256,8 @@ export default function PesananPage() {
   const [sudahDimuat, setSudahDimuat] = useState(false);
   const [cari, setCari] = useState("");
   const [batasTampil, setBatasTampil] = useState(0);
+  // pesanan yang dipilih dari Dashboard ("Lihat Detail Pesanan" -> ?order=ID)
+  const [target, setTarget] = useState(null);
   const [detail, setDetail] = useState(null);
   const [struk, setStruk] = useState(null);
   const [validasi, setValidasi] = useState(null);
@@ -258,7 +270,7 @@ export default function PesananPage() {
   async function muatPesanan() {
     try {
       const data = await getOrdersAdmin();
-      setPesanan(Array.isArray(data) ? data : []);
+      setPesanan((Array.isArray(data) ? data : []).map((o) => ({ ...o, paymentMethod: metodeBayar(o) })));
       setError("");
     } catch (e) {
       console.error(e);
@@ -267,6 +279,29 @@ export default function PesananPage() {
       setSudahDimuat(true);
     }
   }
+  // baca ?order=ID sekali saat halaman dibuka
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("order"));
+    if (id) {
+      const t = setTimeout(() => setTarget(id), 0);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  // setelah data termuat: gulir ke pesanan target lalu beri sorotan sebentar
+  useEffect(() => {
+    if (!target || !sudahDimuat) return;
+    const t = setTimeout(() => {
+      const el = document.getElementById(`pesanan-${target}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+    const lepas = setTimeout(() => setTarget(null), 4000);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(lepas);
+    };
+  }, [target, sudahDimuat]);
+
   useEffect(() => {
     // defer agar setState tidak dipanggil sinkron di body effect
     const t = setTimeout(muatPesanan, 0);
@@ -294,7 +329,9 @@ export default function PesananPage() {
   // awalnya hanya pesanan hari ini + yang masih aktif; pesanan lama lewat tombol
   const utama = daftar.filter(tampilUtama);
   const lainnya = daftar.filter((p) => !tampilUtama(p));
-  const tampil = q ? daftar : [...utama, ...lainnya.slice(0, batasTampil)];
+  // pesanan target selalu ikut ditampilkan walau termasuk pesanan lama
+  const lainnyaTampil = lainnya.filter((p, i) => i < batasTampil || p.id === target);
+  const tampil = q ? daftar : [...utama, ...lainnyaTampil];
 
   // Validasi pembayaran tunai
   async function prosesValidasi(id) {
@@ -361,6 +398,10 @@ export default function PesananPage() {
                 {i > 0 && kelompok(tampil[i - 1]) <= 2 && kelompok(p) >= 3 && (
                   <hr className="mx-6 border-t-2 border-brand" />
                 )}
+                <div
+                  id={`pesanan-${p.id}`}
+                  className={cn("rounded-xl transition-shadow duration-500", target === p.id && "ring-4 ring-brand/60")}
+                >
                 <KartuPesanan
                   p={p}
                   onDetail={() => setDetail(keModal(p))}
@@ -369,6 +410,7 @@ export default function PesananPage() {
                   onUbahStatus={(s) => setStatus({ p, s })}
                   onRefund={() => setRefund(p)}
                 />
+                </div>
               </Fragment>
             ))}
             {tampil.length < daftar.length && (

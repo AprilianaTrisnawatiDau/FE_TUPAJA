@@ -22,8 +22,8 @@ export default function SplashPage() {
       }, 8000);
       try {
         // /status butuh session pelanggan, jadi pastikan session dibuat dulu.
-        // "TB-1" = meja default (seeder); jika URL punya ?qr= akan dipakai dulu.
-        await ensureCustomerSession("TB-1");
+        // token meja diambil dari ?qr= (QR code di meja) atau yang terakhir dipakai
+        await ensureCustomerSession();
         const isOpen = await getStoreStatus();
         localStorage.setItem(
           "warungTupaja_status",

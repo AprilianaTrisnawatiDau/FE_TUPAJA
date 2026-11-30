@@ -61,11 +61,18 @@ export async function getStoreStatusAdmin() {
 }
 
 export async function updateStoreStatusAdmin(isOpen) {
-  const result = await apiFetch("/admin/status", {
-    method: "PATCH",
-    // kirim dua versi nama field (validator BE ada yang memakai huruf kecil)
-    body: JSON.stringify({ isOpen, isopen: isOpen }),
-  });
+  let result;
+  try {
+    result = await apiFetch("/admin/status", {
+      method: "PATCH",
+      // kirim dua versi nama field (validator BE ada yang memakai huruf kecil)
+      body: JSON.stringify({ isOpen, isopen: isOpen }),
+    });
+  } catch (e) {
+    // BE kadang membalas kode error padahal pesannya "Warung berhasil ditutup/dibuka"
+    if (/berhasil/i.test(e.message || "")) return isOpen;
+    throw e;
+  }
   // Anggap berhasil kecuali BE jelas menyatakan gagal.
   // (Pesan "Warung berhasil ditutup/dibuka" tetap dianggap berhasil walau format balasannya beda.)
   const gagal =

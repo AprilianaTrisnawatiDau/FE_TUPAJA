@@ -133,6 +133,7 @@ export default function DashboardPage() {
 
   /* Buka / tutup warung via backend */
   async function ubahStatusWarung(isOpen) {
+    setError("");
     try {
       const status = await updateStoreStatusAdmin(isOpen);
       setWarungBuka(status);
@@ -140,6 +141,14 @@ export default function DashboardPage() {
       console.error(e);
       setError(`Gagal mengubah status warung: ${e.message || "coba lagi"}`);
     }
+    // selalu cocokkan dengan status asli di BE
+    try {
+      const asli = await getStoreStatusAdmin();
+      if (typeof asli === "boolean") {
+        setWarungBuka(asli);
+        if (asli === isOpen) setError("");
+      }
+    } catch {}
   }
 
   const bestSeller = (dashboard?.bestSellerMenu ?? [])

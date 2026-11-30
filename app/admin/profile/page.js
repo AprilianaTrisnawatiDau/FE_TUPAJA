@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Field";
 import { ConfirmDialog } from "@/components/ui/Modal";
+import PrinterBluetooth from "@/components/layout/PrinterBluetooth";
 import { changePassword, getProfile, logoutAdmin } from "@/services/adminService";
 import { cetakOtomatisAktif, setCetakOtomatis } from "@/lib/cetakOtomatis";
 import { useIsClient } from "@/hooks/useIsClient";
@@ -144,6 +145,8 @@ export default function ProfilePage() {
               />
             </span>
           </button>
+
+          <PrinterBluetooth />
         </section>
 
         <section className="px-6 pt-6">

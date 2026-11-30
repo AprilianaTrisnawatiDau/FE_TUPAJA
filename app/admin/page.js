@@ -207,7 +207,9 @@ export default function DashboardPage() {
                 <FilterDropdown value={periode} onChange={setPeriode} />
               </div>
               <div className="rounded-lg border border-garis p-2">
-                <p className="text-[7px] font-semibold">Grafik Penjualan</p>
+                <p className="text-[7px] font-semibold text-teks-muda">
+                  {{ Hari: "Hari ini · per jam", Minggu: "Minggu ini", Bulan: "Bulan ini" }[periode] ?? periode}
+                </p>
                 <SalesChart periode={periode} data={grafik} />
               </div>
             </section>

@@ -1,5 +1,5 @@
 "use client";
-import { Printer } from "lucide-react";
+import { Bluetooth } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIsClient } from "@/hooks/useIsClient";
 import {
@@ -11,9 +11,9 @@ import {
   sambungkanPrinter,
 } from "@/lib/printerBluetooth";
 
-/* Tombol kecil di pojok kanan atas halaman admin:
-   - belum tersambung: "Sambungkan Printer" (tekan sekali tiap halaman admin dibuka)
-   - tersambung: nama printer (hijau). Tekan lama/klik untuk memutus. */
+/* Kartu "Printer Struk (Bluetooth)" di halaman Profil.
+   Tekan sekali setiap halaman admin dibuka ulang (aturan browser).
+   Sambungan tetap aktif saat pindah halaman admin. */
 export default function PrinterBluetooth() {
   const isClient = useIsClient();
   const [, ulang] = useState(0);
@@ -26,13 +26,14 @@ export default function PrinterBluetooth() {
     return () => window.removeEventListener(EVENT_PRINTER, segarkan);
   }, []);
 
-  if (!isClient || !bluetoothDidukung()) return null;
-  const nyambung = printerTersambung();
+  if (!isClient) return null;
+  const didukung = bluetoothDidukung();
+  const nyambung = didukung && printerTersambung();
 
   async function klik() {
     setPesan("");
     if (nyambung) {
-      if (confirm(`Putuskan printer ${namaPrinter()}?`)) putuskanPrinter();
+      putuskanPrinter();
       return;
     }
     setSibuk(true);
@@ -46,19 +47,35 @@ export default function PrinterBluetooth() {
   }
 
   return (
-    <div className="no-print fixed top-2 z-[60] flex flex-col items-end" style={{ right: "max(8px, calc(50vw - 207px))" }}>
-      <button
-        type="button"
-        onClick={klik}
-        disabled={sibuk}
-        className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[9.5px] font-semibold text-white shadow-md ${
-          nyambung ? "bg-green-600" : "bg-orange-500"
-        }`}
-      >
-        <Printer className="h-3.5 w-3.5" />
-        {sibuk ? "Menyambung..." : nyambung ? namaPrinter() : "Sambungkan Printer"}
-      </button>
-      {pesan && <p className="mt-1 max-w-[200px] rounded bg-merah px-2 py-1 text-[9px] text-white">{pesan}</p>}
+    <div className="mt-2.5 rounded-lg border-2 border-garis px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[12px] font-bold">
+          <Bluetooth className="h-4 w-4" />
+          <span>
+            Printer Struk (Bluetooth)
+            <span className={`block text-[9px] font-normal ${nyambung ? "text-green-600" : "text-teks-muda"}`}>
+              {!didukung
+                ? "Buka di Chrome Android untuk memakai fitur ini"
+                : nyambung
+                  ? `Tersambung: ${namaPrinter()}`
+                  : "Belum tersambung"}
+            </span>
+          </span>
+        </span>
+        {didukung && (
+          <button
+            type="button"
+            onClick={klik}
+            disabled={sibuk}
+            className={`shrink-0 rounded-md px-2.5 py-1 text-[10px] font-semibold text-white ${
+              nyambung ? "bg-gray-500" : "bg-brand"
+            }`}
+          >
+            {sibuk ? "Menyambung..." : nyambung ? "Putuskan" : "Sambungkan"}
+          </button>
+        )}
+      </div>
+      {pesan && <p className="mt-1.5 rounded bg-merah/10 px-2 py-1 text-[9px] text-merah">{pesan}</p>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ChevronRight, CircleCheck, CircleUserRound, LogOut, Printer, QrCode } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleUserRound, LogOut, Printer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -110,30 +110,22 @@ export default function ProfilePage() {
         <hr className="border-t-[6px] border-gray-100" />
 
         <section className="px-6 pt-4">
-          <Link
-            href="/admin/meja"
-            className="flex items-center justify-between rounded-lg border-2 border-garis px-3 py-2.5 text-[12px] font-bold"
-          >
-            <span className="flex items-center gap-2">
-              <QrCode className="h-4 w-4" /> Kelola Meja & QR Code
-            </span>
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-
+          {/* Menu "Kelola Meja & QR Code" disembunyikan sampai BE menyediakan /admin/tables.
+              Halamannya tetap ada di app/admin/meja/page.js. */}
           <button
             type="button"
             onClick={() => {
               setCetakOtomatis(!cetakAuto);
               setCetakAuto(!cetakAuto);
             }}
-            className="mt-2.5 flex w-full items-center justify-between rounded-lg border-2 border-garis px-3 py-2.5 text-left text-[12px] font-bold"
+            className="flex w-full items-center justify-between rounded-lg border-2 border-garis px-3 py-2.5 text-left text-[12px] font-bold"
           >
             <span className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               <span>
-                Cetak Struk Otomatis (QRIS)
+                Cetak Struk Otomatis
                 <span className="block text-[9px] font-normal text-teks-muda">
-                  Struk langsung dicetak saat pembayaran QRIS masuk
+                  Saat pembayaran QRIS masuk & setelah validasi tunai
                 </span>
               </span>
             </span>

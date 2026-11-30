@@ -6,6 +6,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import { DetailPesananModal, StrukModal } from "@/components/modals/OrderModals";
 import Button from "@/components/ui/Button";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
+import { cetakOtomatisAktif, mintaCetak } from "@/lib/cetakOtomatis";
 import { cn, pad2, rupiah } from "@/lib/format";
 import {
   cancelOrderAdmin,
@@ -337,6 +338,15 @@ export default function PesananPage() {
   async function prosesValidasi(id) {
     try {
       await confirmCashPayment(id);
+      // Tunai sudah dibayar -> struk langsung dicetak (data terbaru, sudah ada nomor antrian)
+      if (cetakOtomatisAktif()) {
+        try {
+          const terbaru = (await getOrdersAdmin()).find((o) => o.id === id);
+          mintaCetak(terbaru ?? validasi);
+        } catch {
+          if (validasi) mintaCetak(validasi);
+        }
+      }
       await muatPesanan();
     } catch (e) {
       console.error(e);

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import StrukThermal from "@/components/StrukThermal";
 import { EVENT_CETAK } from "@/lib/cetakOtomatis";
+import { cetakBluetooth, printerTersambung } from "@/lib/printerBluetooth";
 
 /* Mencetak struk thermal otomatis saat ada permintaan (event EVENT_CETAK),
    misalnya ketika pembayaran QRIS masuk. Beberapa struk dicetak bergantian. */
@@ -20,6 +21,16 @@ export default function CetakOtomatis() {
   useEffect(() => {
     if (!struk || sedang.current) return;
     sedang.current = true;
+    // Printer Bluetooth tersambung -> langsung cetak tanpa jendela print
+    if (printerTersambung()) {
+      cetakBluetooth(struk)
+        .catch(() => {})
+        .finally(() => {
+          sedang.current = false;
+          setAntrian((a) => a.slice(1));
+        });
+      return;
+    }
     document.body.classList.add("mencetak-struk");
     const selesai = () => {
       document.body.classList.remove("mencetak-struk");

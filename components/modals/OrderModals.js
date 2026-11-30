@@ -9,6 +9,8 @@ import { INFO_WARUNG } from "@/lib/data";
 import { pad2, rupiah } from "@/lib/format";
 import { totalPesanan, useStore } from "@/lib/store";
 import StrukThermal from "@/components/StrukThermal";
+import { useKategoriMenu } from "@/hooks/useKategoriMenu";
+import { cetakBluetooth, printerTersambung } from "@/lib/printerBluetooth";
 function Baris({ kiri, kanan, bold }) {
   return (
     <div className={`flex justify-between text-[10.5px] ${bold ? "font-bold" : ""}`}>
@@ -34,6 +36,7 @@ function KepalaPesanan({ p }) {
 /* ===== Modal Detail Pesanan ===== */
 export function DetailPesananModal({ pesanan, onClose, onCetak }) {
   const { menu } = useStore();
+  const petaKategori = useKategoriMenu(!!pesanan);
   if (!pesanan) return null;
   const p = pesanan;
   return (
@@ -62,7 +65,9 @@ export function DetailPesananModal({ pesanan, onClose, onCetak }) {
                   <p className="text-[10px] font-bold">{it.nama}</p>
                   <span className="text-[10px]">x {it.jumlah}</span>
                 </div>
-                <p className="text-[8px] text-teks-muda">Kategori : {it.kategori}</p>
+                <p className="text-[8px] text-teks-muda">
+                  Kategori : {it.kategori && it.kategori !== "-" ? it.kategori : petaKategori[it.menuId] ?? "-"}
+                </p>
                 <p className="text-[8.5px]">Catatan : {it.catatan || "-"}</p>
                 <p className="text-right text-[10px] font-bold">{rupiah(it.harga, false)}</p>
               </div>
@@ -85,9 +90,15 @@ export function DetailPesananModal({ pesanan, onClose, onCetak }) {
 }
 /* ===== Modal Struk Pesanan (otomatis membuka dialog print) ===== */
 export function StrukModal({ pesanan, onClose }) {
+  const petaKategori = useKategoriMenu(!!pesanan);
   // Saat dicetak, yang keluar adalah struk thermal 58 mm (bukan tampilan modal)
   useEffect(() => {
     if (!pesanan) return;
+    // Printer Bluetooth tersambung -> langsung cetak tanpa jendela print
+    if (printerTersambung()) {
+      cetakBluetooth(pesanan).catch(() => {});
+      return;
+    }
     document.body.classList.add("mencetak-struk");
     const selesai = () => document.body.classList.remove("mencetak-struk");
     window.addEventListener("afterprint", selesai);
@@ -99,6 +110,10 @@ export function StrukModal({ pesanan, onClose }) {
     };
   }, [pesanan]);
   function cetakUlang() {
+    if (printerTersambung()) {
+      cetakBluetooth(pesanan).catch(() => {});
+      return;
+    }
     document.body.classList.add("mencetak-struk");
     window.print();
   }
@@ -130,7 +145,9 @@ export function StrukModal({ pesanan, onClose }) {
               <span className="font-bold">{it.nama}</span>
               <span>x {it.jumlah}</span>
             </div>
-            <p className="text-[8px] text-teks-muda">Kategori : {it.kategori}</p>
+            <p className="text-[8px] text-teks-muda">
+                  Kategori : {it.kategori && it.kategori !== "-" ? it.kategori : petaKategori[it.menuId] ?? "-"}
+                </p>
             <p className="text-[8.5px]">Catatan : {it.catatan || "-"}</p>
             <p className="text-right text-[10px] font-bold">{rupiah(it.harga, false)}</p>
           </div>

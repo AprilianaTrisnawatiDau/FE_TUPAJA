@@ -4,6 +4,7 @@ import { rupiah } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { getToken } from "@/services/api";
 import { getOrdersAdmin } from "@/services/adminService";
+import { cetakOtomatisAktif, mintaCetak, sudahTercetak, tandaiTercetak } from "@/lib/cetakOtomatis";
 
 /* Memantau pesanan dari backend setiap beberapa detik lalu memunculkan
    notifikasi di layar admin (tanpa Firebase):
@@ -70,6 +71,11 @@ export default function PantauPesanan() {
             judul: "Pembayaran Masuk",
             pesan: `${rupiah(o.total)} dari ${nama(o)} (QRIS) · Meja ${meja(o)}`,
           });
+          // QRIS sudah dibayar -> struk dicetak otomatis (Tunai dicetak manual oleh admin)
+          if (cetakOtomatisAktif() && !sudahTercetak(o.id)) {
+            tandaiTercetak(o.id);
+            mintaCetak(o);
+          }
         } else if (dulu.status !== o.status || dulu.paymentStatus !== o.paymentStatus) {
           berubah = true;
         }

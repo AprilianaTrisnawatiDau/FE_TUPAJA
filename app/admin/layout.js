@@ -1,4 +1,5 @@
 import AdminShell from "@/components/layout/AdminShell";
+import CetakOtomatis from "@/components/layout/CetakOtomatis";
 import NotificationToasts from "@/components/layout/NotificationToasts";
 import NotifikasiOtomatis from "@/components/layout/NotifikasiOtomatis";
 import PantauPesanan from "@/components/layout/PantauPesanan";
@@ -12,6 +13,7 @@ export default function AdminLayout({ children }) {
       <NotificationToasts />
       <PantauPesanan />
       <NotifikasiOtomatis />
+      <CetakOtomatis />
       {children}
     </AdminShell>
   );

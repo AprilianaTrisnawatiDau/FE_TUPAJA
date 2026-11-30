@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ChevronRight, CircleCheck, CircleUserRound, LogOut, QrCode } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, CircleUserRound, LogOut, Printer, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -7,6 +7,8 @@ import Button from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Field";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import { changePassword, getProfile, logoutAdmin } from "@/services/adminService";
+import { cetakOtomatisAktif, setCetakOtomatis } from "@/lib/cetakOtomatis";
+import { useIsClient } from "@/hooks/useIsClient";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -17,6 +19,9 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [berhasil, setBerhasil] = useState(false);
   const [logout, setLogout] = useState(false);
+  const isClient = useIsClient();
+  const [pilihanCetak, setCetakAuto] = useState(null);
+  const cetakAuto = pilihanCetak ?? (isClient ? cetakOtomatisAktif() : true);
 
   // Muat profil dari backend
   useEffect(() => {
@@ -113,6 +118,32 @@ export default function ProfilePage() {
             </span>
             <ChevronRight className="h-4 w-4" />
           </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              setCetakOtomatis(!cetakAuto);
+              setCetakAuto(!cetakAuto);
+            }}
+            className="mt-2.5 flex w-full items-center justify-between rounded-lg border-2 border-garis px-3 py-2.5 text-left text-[12px] font-bold"
+          >
+            <span className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              <span>
+                Cetak Struk Otomatis (QRIS)
+                <span className="block text-[9px] font-normal text-teks-muda">
+                  Struk langsung dicetak saat pembayaran QRIS masuk
+                </span>
+              </span>
+            </span>
+            <span
+              className={`relative h-5 w-9 shrink-0 rounded-full transition ${cetakAuto ? "bg-brand" : "bg-gray-300"}`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${cetakAuto ? "left-[18px]" : "left-0.5"}`}
+              />
+            </span>
+          </button>
         </section>
 
         <section className="px-6 pt-6">

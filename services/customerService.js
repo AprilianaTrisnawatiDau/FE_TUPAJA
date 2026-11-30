@@ -67,7 +67,7 @@ export async function getCustomerMenu() {
 /* ===== STATUS WARUNG (PUBLIK) ===== */
 export async function getStoreStatus() {
   const result = await apiFetch("/status");
-  return result.data.isOpen;
+  return result.data?.isOpen ?? result.data?.isopen;
 }
 
 

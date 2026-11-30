@@ -52,17 +52,23 @@ export async function getDashboard(period = "month") {
 }
 
 /* ===== STATUS WARUNG (ADMIN) ===== */
+// BE bisa mengirim isOpen atau isopen
+const bacaBuka = (d) => d?.isOpen ?? d?.isopen ?? d?.store?.isOpen ?? d?.store?.isopen;
+
 export async function getStoreStatusAdmin() {
   const result = await apiFetch("/admin/status");
-  return result.data.isOpen;
+  return bacaBuka(result.data);
 }
 
 export async function updateStoreStatusAdmin(isOpen) {
   const result = await apiFetch("/admin/status", {
     method: "PATCH",
-    body: JSON.stringify({ isOpen }),
+    // kirim dua versi nama field (validator BE ada yang memakai huruf kecil)
+    body: JSON.stringify({ isOpen, isopen: isOpen }),
   });
-  return result.data.isOpen;
+  if (!result.status) throw new Error(result.message || "Gagal mengubah status warung");
+  const hasil = bacaBuka(result.data);
+  return hasil ?? isOpen;
 }
 
 /* ===== KATEGORI (ADMIN) ===== */

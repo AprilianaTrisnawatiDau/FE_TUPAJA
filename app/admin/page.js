@@ -138,7 +138,7 @@ export default function DashboardPage() {
       setWarungBuka(status);
     } catch (e) {
       console.error(e);
-      setError("Gagal mengubah status warung.");
+      setError(`Gagal mengubah status warung: ${e.message || "coba lagi"}`);
     }
   }
 

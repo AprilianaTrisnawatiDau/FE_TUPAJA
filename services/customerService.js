@@ -73,12 +73,31 @@ export async function getStoreStatus() {
 
 /* BE kadang mengirim nama field huruf kecil (paymentmethod, ordertype).
    Samakan supaya halaman cukup membaca paymentMethod & orderType. */
+const METODE = ["QRIS", "CASH"];
 export function rapikanPesanan(o) {
   if (!o || typeof o !== "object") return o;
+  let paymentMethod = o.paymentMethod ?? o.paymentmethod;
+  let paymentStatus = o.paymentStatus ?? o.paymentstatus;
+  // BE kadang mengisi paymentStatus dengan metode ("QRIS"/"CASH") -> pindahkan ke paymentMethod
+  if (METODE.includes(paymentStatus)) {
+    paymentMethod = paymentMethod ?? paymentStatus;
+    paymentStatus =
+      o.transaction?.status ??
+      (o.status === "Menunggu_pembayaran"
+        ? "Menunggu"
+        : ["Menunggu", "Proses", "Selesai"].includes(o.status)
+          ? "Berhasil"
+          : undefined);
+  }
   return {
     ...o,
-    paymentMethod: o.paymentMethod ?? o.paymentmethod,
+    paymentMethod,
+    paymentStatus,
     orderType: o.orderType ?? o.ordertype,
+    createdAt: o.createdAt ?? o.createAt ?? o.created_at,
+    items: Array.isArray(o.items)
+      ? o.items.map((it) => ({ ...it, category: it.category?.name ?? it.category }))
+      : o.items,
   };
 }
 const rapikanSemua = (d) => (Array.isArray(d) ? d.map(rapikanPesanan) : rapikanPesanan(d));

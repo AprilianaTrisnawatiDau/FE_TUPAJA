@@ -79,7 +79,7 @@ function keModal(o) {
       nama: it.title,
       jumlah: it.quantity,
       harga: it.subtotal, // agar total = jumlah subtotal
-      kategori: "-",
+      kategori: it.category ?? "-",
       catatan: "",
     })),
     total: o.total,

@@ -63,6 +63,13 @@ export async function apiFetch(endpoint, options = {}) {
       setToken(null);
       if (typeof window !== "undefined") window.location.replace("/login");
     }
+    // Warung sedang tutup (BE: 403 "Warung sedang tutup...") -> bukan sesi berakhir
+    const pesanBE = typeof result === "object" && typeof result?.message === "string" ? result.message : "";
+    if (response.status === 403 && /tutup/i.test(pesanBE) && !endpoint.startsWith("/admin")) {
+      const err = new Error(pesanBE);
+      err.warungTutup = true;
+      throw err;
+    }
     // Session pelanggan berakhir (BE menutup session setelah semua pesanan Selesai/Batal)
     const sesiBerakhir =
       (response.status === 401 || response.status === 403) &&

@@ -83,6 +83,9 @@ function HomeContent({ showClosedInitially = false }) {
         await ensureCustomerSession();
         const data = await getCustomerMenu();
         if (dibatalkan) return;
+        // menu berhasil dimuat -> warung sedang buka
+        localStorage.setItem("warungTupaja_status", "buka");
+        setShowClosedModal(false);
 
         // Kategori unik berdasarkan field category (id kategori = nama kategori)
         const daftarKategori = [];
@@ -126,9 +129,14 @@ function HomeContent({ showClosedInitially = false }) {
         setTableNumber(data.table?.tableNumber || "");
         setActiveCategory(daftarKategori[0] || "");
       } catch (err) {
-        if (!dibatalkan) {
-          setMenuError(err.message || "Gagal memuat menu.");
+        if (dibatalkan) return;
+        if (err.warungTutup) {
+          // warung ditutup admin -> tampilkan modal "warung tutup", bukan pesan error
+          localStorage.setItem("warungTupaja_status", "tutup");
+          setShowClosedModal(true);
+          return;
         }
+        setMenuError(err.message || "Gagal memuat menu.");
       }
     })();
 

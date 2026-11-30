@@ -29,10 +29,11 @@ export default function SplashPage() {
           "warungTupaja_status",
           isOpen ? "buka" : "tutup"
         );
-      } catch {
-        // Gagal fetch (koneksi/BE mati) -> jangan klaim warung tutup;
+      } catch (e) {
+        // BE menjawab "Warung sedang tutup" -> tampilkan halaman/modal tutup.
+        // Gagal karena hal lain (koneksi/BE mati) -> jangan klaim warung tutup;
         // halaman menu akan menampilkan pesan gagal memuat sendiri.
-        localStorage.setItem("warungTupaja_status", "buka");
+        localStorage.setItem("warungTupaja_status", e?.warungTutup ? "tutup" : "buka");
       }
       clearTimeout(timer);
       if (!selesai) {

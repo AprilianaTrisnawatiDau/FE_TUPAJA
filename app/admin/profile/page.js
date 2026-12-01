@@ -7,13 +7,14 @@ import Button from "@/components/ui/Button";
 import { Input, PasswordInput } from "@/components/ui/Field";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PrinterBluetooth from "@/components/layout/PrinterBluetooth";
-import { changePassword, getProfile, logoutAdmin } from "@/services/adminService";
+import { changePassword, getProfile, logoutAdmin, updateProfile } from "@/services/adminService";
 import { cetakOtomatisAktif, setCetakOtomatis } from "@/lib/cetakOtomatis";
 import { useIsClient } from "@/hooks/useIsClient";
 
 export default function ProfilePage() {
   const router = useRouter();
   const [admin, setAdmin] = useState(null); // data profil dari backend
+  const [username, setUsername] = useState(null); // null = belum diedit
   const [lama, setLama] = useState("");
   const [baru, setBaru] = useState("");
   const [konfirmasi, setKonfirmasi] = useState("");
@@ -37,21 +38,36 @@ export default function ProfilePage() {
     muat();
   }, []);
 
-  // Ubah password (validasi dilakukan backend)
+  // Simpan perubahan username dan/atau password (validasi akhir oleh backend)
   async function simpan() {
     setError("");
-    if (!lama || !baru || !konfirmasi) return setError("Semua kolom password wajib diisi.");
-    if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
+    const namaBaru = (username ?? admin?.username ?? "").trim();
+    const ubahNama = username !== null && namaBaru !== (admin?.username ?? "");
+    const ubahPassword = !!(lama || baru || konfirmasi);
+
+    if (!ubahNama && !ubahPassword) return setError("Belum ada perubahan.");
+    if (ubahNama && namaBaru.length < 3) return setError("Username minimal 3 karakter.");
+    if (ubahPassword) {
+      if (!lama || !baru || !konfirmasi) return setError("Semua kolom password wajib diisi.");
+      if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
+    }
     try {
-      await changePassword({ oldPassword: lama, newPassword: baru, confirmPassword: konfirmasi });
-      setLama("");
-      setBaru("");
-      setKonfirmasi("");
+      if (ubahNama) {
+        const data = await updateProfile(namaBaru);
+        setAdmin((a) => ({ ...a, ...(data || {}), username: data?.username ?? namaBaru }));
+        setUsername(null);
+      }
+      if (ubahPassword) {
+        await changePassword({ oldPassword: lama, newPassword: baru, confirmPassword: konfirmasi });
+        setLama("");
+        setBaru("");
+        setKonfirmasi("");
+      }
       setBerhasil(true);
       setTimeout(() => setBerhasil(false), 2000);
     } catch (e) {
       console.error(e);
-      setError(typeof e.message === "string" ? e.message : "Gagal mengubah password.");
+      setError(typeof e.message === "string" ? e.message : "Gagal menyimpan perubahan.");
     }
   }
 
@@ -81,7 +97,15 @@ export default function ProfilePage() {
       <div className="anim-sheet stagger -mt-6 min-h-[70dvh] rounded-t-[24px] bg-white pb-10">
         <section className="px-6 pt-5 pb-5">
           <h2 className="mb-3 text-[12px] font-bold">Informasi Akun</h2>
-          <Input label="Username" value={admin?.username ?? "Memuat..."} readOnly />
+          <Input
+            label="Username"
+            value={username ?? admin?.username ?? ""}
+            placeholder={admin ? "" : "Memuat..."}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <p className="mt-1 text-[9.5px] text-teks-muda">
+            Ubah username lalu tekan Simpan Perubahan di bawah.
+          </p>
         </section>
 
         <hr className="border-t-[6px] border-gray-100" />

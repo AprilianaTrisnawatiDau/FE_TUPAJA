@@ -93,22 +93,24 @@ function CheckoutContent() {
     }
   }
 
+  // Pesan peringatan di dalam aplikasi (pengganti alert bawaan browser)
+  const [peringatan, setPeringatan] = useState("");
+
   function handleKonfirmasi() {
     const namaTrim = nama.trim();
 
     if (!namaTrim) {
-      alert("Mohon isi Nama Pelanggan terlebih dahulu!");
+      setPeringatan("Mohon isi Nama Pelanggan terlebih dahulu!");
       return;
     }
 
     if (namaTrim.length < 3 || namaTrim.length > 50) {
-      alert("Nama Pelanggan harus 3-50 karakter!");
+      setPeringatan("Nama Pelanggan harus 3-50 karakter!");
       return;
     }
 
     if (cart.length === 0) {
-      alert("Keranjang masih kosong!");
-      router.push("/cart");
+      setPeringatan("Keranjang masih kosong!");
       return;
     }
 
@@ -282,6 +284,26 @@ function CheckoutContent() {
             )}
           </div>
 
+          {peringatan && (
+            <div className={styles.overlay}>
+              <div className={styles.modalCard}>
+                <h3>Perhatian</h3>
+                <p>{peringatan}</p>
+                <button
+                  type="button"
+                  className={styles.btnModalOk}
+                  onClick={() => {
+                    const keKeranjang = peringatan.startsWith("Keranjang");
+                    setPeringatan("");
+                    if (keKeranjang) router.push("/cart");
+                  }}
+                >
+                  Sesuai
+                </button>
+              </div>
+            </div>
+          )}
+
           {showModal && (
             <div className={styles.overlay}>
               <div className={styles.modalCard}>
@@ -323,7 +345,7 @@ function CheckoutContent() {
                       className={styles.btnModalOk}
                       onClick={handleSelesai}
                     >
-                      Ok
+                      Sesuai
                     </button>
                   </>
                 )}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { getCustomerMenu, getOrders } from "@/services/customerService";
 import { gambarCadangan } from "@/lib/gambarCadangan";
 import { useIsClient } from "../../../hooks/useIsClient";
+import { sedangRefund } from "@/lib/pembatalan";
 import styles from "./tracking.module.css";
 
 // pesanan Selesai disembunyikan 10 detik setelah terlihat selesai
@@ -146,6 +147,7 @@ export default function TrackingPage() {
           "warungTupaja_pesanan_dibatalkan",
           JSON.stringify({
             id: order.id,
+            metode: metodeBayar(order),
             total: Number(order.total),
             items: (order.items || []).map((it) => ({
               id: it.menuId,
@@ -273,7 +275,12 @@ export default function TrackingPage() {
                               Silakan beritahu ke kasir untuk membayar. Untuk membatalkan pesanan tunai, beritahu ke kasir.
                             </p>
                           )}
-                        {order.status === "Menunggu" && (
+                        {order.status === "Menunggu" && sedangRefund(order) && (
+                          <p className={styles.infoKasir}>
+                            Menunggu konfirmasi pembatalan pesanan dari kasir.
+                          </p>
+                        )}
+                        {order.status === "Menunggu" && !sedangRefund(order) && (
                           <div className={styles.footerBottomRow}>
                             <button
                               type="button"

@@ -4,6 +4,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cancelOrder } from "@/services/customerService";
+import { tandaiMenungguRefund } from "@/lib/pembatalan";
 import styles from "./cancel-modal.module.css";
 
 // Alasan di UI beserta mapping ke enum alasan backend
@@ -58,10 +59,28 @@ function CancelModalContent() {
       // Kirim pembatalan ke backend dengan enum alasan
       await cancelOrder(orderId, alasan);
 
+      // Tunai: refund harus dikonfirmasi kasir -> kembali ke Detail Pesanan
+      // dengan keterangan "Menunggu konfirmasi pembatalan pesanan dari kasir"
+      let metode = "CASH";
+      try {
+        metode = JSON.parse(localStorage.getItem("warungTupaja_pesanan_dibatalkan") || "{}").metode || "CASH";
+      } catch {}
+      if (metode !== "QRIS") {
+        tandaiMenungguRefund(orderId);
+        router.push("/tracking");
+        return;
+      }
+
       router.push(
         `/rincian-pembatalan?orderId=${encodeURIComponent(orderId)}`
       );
     } catch (err) {
+      // sudah pernah diajukan -> tampilkan status menunggu, bukan error
+      if (/sudah memiliki permintaan pembatalan/i.test(err.message || "")) {
+        tandaiMenungguRefund(orderId);
+        router.push("/tracking");
+        return;
+      }
       setError(err.message || "Gagal membatalkan pesanan.");
     } finally {
       setSubmitting(false);

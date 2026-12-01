@@ -116,7 +116,11 @@ function HomeContent({ showClosedInitially = false }) {
             };
           })
         );
-        setPopularMenus((data.popularMenu || []).map(mapMenu));
+        // status stok menu populer diambil dari daftar menu lengkap (data populer kadang tanpa stok)
+        const menuById = new Map((data.menu || []).map((m) => [m.id, m]));
+        setPopularMenus(
+          (data.popularMenu || []).map((m) => mapMenu({ ...m, ...(menuById.get(m.id) || {}) }))
+        );
         // buang isi keranjang yang menunya sudah tidak ada / habis di backend
         const tersedia = new Map(
           (data.menu || []).filter((m) => m.isAvailable !== false).map((m) => [m.id, m])

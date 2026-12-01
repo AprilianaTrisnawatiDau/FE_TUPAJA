@@ -73,7 +73,10 @@ export async function apiFetch(endpoint, options = {}) {
     // Session pelanggan berakhir (BE menutup session setelah semua pesanan Selesai/Batal)
     const sesiBerakhir =
       (response.status === 401 || response.status === 403) &&
-      session && !endpoint.startsWith("/admin") && !endpoint.startsWith("/sessions?");
+      session &&
+      !endpoint.startsWith("/admin") &&
+      !endpoint.startsWith("/auth") && // login admin salah -> bukan sesi pelanggan berakhir
+      !endpoint.startsWith("/sessions?");
     if (sesiBerakhir) {
       setCustomerSession(null);
       // selain di halaman Detail Pesanan, langsung buat session baru lewat splash
